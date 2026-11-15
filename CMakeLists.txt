@@ -40,7 +40,7 @@ add_library(${PROJECT_NAME} ${LIBRARY_TYPE} ${C_CPP_COURCES})
 # with dlclose, so neither this archive nor a game may carry such symbols.
 # GNU only: AppleClang and MSVC reject the flag, Mach-O has no STB_GNU_UNIQUE.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_compile_options(${PROJECT_NAME} PUBLIC -fno-gnu-unique)
+    target_compile_options(${PROJECT_NAME} PUBLIC -fno-gnu-unique)
 endif()
 
 if(${LIBRARY_TYPE} STREQUAL "SHARED")

@@ -6,6 +6,7 @@
 #   add_leto_library(LetoAPI LIB_DIR <...> BIN_DIR <...>)
 #   add_leto_library(LetoCore LIB_DIR <...> BIN_DIR <...> COMPILE_DEFINITIONS <...>)
 function(add_leto_library LIB_NAME)
+    message(STATUS "[${PROJECT_NAME}] add_leto_library ${LIB_NAME}")
 
     # Разбор именованных аргументов
     set(options "")
@@ -20,6 +21,8 @@ function(add_leto_library LIB_NAME)
     if(NOT ARG_BIN_DIR)
         set(ARG_BIN_DIR "${BIN_DIR}")
     endif()
+
+    set(_include "$ENV{LETO_PATH}/${LIB_NAME}/include")
 
     # Платформо-зависимые настройки	
 	if("${PRESET_DEFINE_MACRO}" STREQUAL "__STM32__")
@@ -48,7 +51,7 @@ function(add_leto_library LIB_NAME)
     # Базовые свойства (общие для всех библиотек)
     set_target_properties(${LIB_NAME} PROPERTIES
         IMPORTED_LOCATION "${_location}"
-        INTERFACE_INCLUDE_DIRECTORIES "$ENV{LETO_PATH}/${LIB_NAME}/include"
+        INTERFACE_INCLUDE_DIRECTORIES "${_include}"
     )
 
     # IMPORTED_IMPLIB нужен только для Windows (SHARED)
