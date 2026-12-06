@@ -56,8 +56,6 @@ public:
 		const GlyphData (&russian)[TABLE_RUS_SIZE]) 
 		: height{ height }, type{ type }, place{ place }, ascii{ ascii }, russian{ russian } 
 	{
-		if (place == GFP_BUILD_IN)
-			GlobalFonts().push_back(this);
 	}
 
 	static const GlyphFont* Find(uint8_t height, uint8_t type)
@@ -70,6 +68,12 @@ public:
 				return font;
 		}
 		return nullptr;
+	}
+
+	void Init() const
+	{
+		if (place == GFP_BUILD_IN)
+			GlobalFonts().push_back(this);
 	}
 
 	uint8_t GetHeight() const { return height; }
