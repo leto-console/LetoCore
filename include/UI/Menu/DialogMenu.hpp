@@ -151,7 +151,7 @@ public:
 		{
 			leto::graphics::DrawString(
 				IScreen::ToHandle(&screen),
-				{pos.x - leto::graphics::GetTextWidth(text[i], font) / 2, 8 * (i + 1)},
+				{pos.x - static_cast<int>(leto::graphics::GetTextWidth(text[i], font)) / 2, 8 * (i + 1)},
 				text[i],
 				font,
 				WhiteColor,
