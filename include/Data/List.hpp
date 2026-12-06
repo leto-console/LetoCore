@@ -133,6 +133,17 @@ public:
 		m_size--;
 	}
 
+	void remove(T value)
+	{
+		auto it = begin();
+		while (it != end())
+		{
+			if (*it == value)
+				erase(it);
+			++it;
+		}
+	}
+
 	/**
 	* @brief Скопировать значение по индексу
 	*/
@@ -238,6 +249,8 @@ public:
 
 	ConstIterator cbegin() const { return begin(); }
 	ConstIterator cend() const { return end(); }
+
+	const LetoAllocator_V1* get_allocator() const { return allocator; }
 
 protected:
 	const LetoAllocator_V1* allocator = nullptr;
