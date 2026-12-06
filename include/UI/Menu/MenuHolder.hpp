@@ -9,7 +9,6 @@
 
 #include "LetoCoreExport.h"
 
-#include <Graphics/IFont.hpp>
 #include <Drawable/IDrawable.hpp>
 #include <SceneManager/ISceneObject.hpp>
 #include <Data/StaticText.hpp>
@@ -40,8 +39,9 @@ class LETO_CORE_EXPORT MenuHolder : public ISceneObject
 {
 protected:
 	int CharWidth = 8, CharHeight = 8;
-	const IFont* font{};
-	MenuStyle style = MenuStyle::STYLE_1;
+	const LetoFont_V1* font{};
+	LetoTextStyle_V1 style{1,1};
+	MenuStyle menu_style = MenuStyle::STYLE_1;
 	MenuHorizonAlignment horizon_align = MenuHorizonAlignment::LEFT;
 	MenuVerticalAlignment vertical_align = MenuVerticalAlignment::TOP;
 
@@ -88,7 +88,7 @@ public:
 	// Установить вертикальное выравнивание
 	void SetVerticalAlignment(MenuVerticalAlignment align);
 
-	void SetStyle(MenuStyle style, const IFont* font = nullptr);
+	void SetStyle(MenuStyle menu_style, const LetoFont_V1* font = nullptr, LetoTextStyle_V1 style = {1, 1});
 
 	/// @brief Сбрасывать ли автоматически меню при отображении
 	/// @param reset при `true` позиция курсора в `OnShow` в меню будет автоматически сброшена

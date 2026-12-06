@@ -1,9 +1,10 @@
 #include <UI/Menu/MenuHolder.hpp>
 
-#include <DrawFunctions/DrawText.hpp>
 #include <Input/ButtonEvent.hpp>
-
 #include <Input/SystemInputID.hpp>
+
+#include <LetoFunctions/Draw.hpp>
+#include <LetoFunctions/Font.hpp>
 
 MenuHolder::MenuHolder(uint8_t visible_elements, Point2_i position, bool ready_logic)
 	: visible_elements{ visible_elements }, 
@@ -14,6 +15,7 @@ MenuHolder::MenuHolder(uint8_t visible_elements, Point2_i position, bool ready_l
 	ready_logic{ ready_logic }
 {
 	SetPosition(position);
+	SetStyle(MenuStyle::STYLE_1);
 }
 
 void MenuHolder::InitBaseCatchers()
@@ -83,15 +85,13 @@ void MenuHolder::SetCurrentID(uint8_t idx)
 	currentID = idx;
 }
 
-void MenuHolder::SetStyle(MenuStyle style, const IFont* font)
+void MenuHolder::SetStyle(MenuStyle menu_style, const LetoFont_V1* font, LetoTextStyle_V1 style)
 {
+	this->menu_style = menu_style;
 	this->style = style;
-	if (font)
-	{
-		this->font = font;
-		CharWidth = font->GetWidth();
-		CharHeight = font->GetHeight();
-	}
+	this->font = font;
+	CharWidth = leto::graphics::GetTextWidth(">", font, style);
+	CharHeight = leto::font::GetHeight(font) + 2;
 	ResetCurrentID();
 }
 
@@ -187,14 +187,12 @@ void MenuHolder::Enter()
 
 void MenuHolder::Draw(IScreen& screen, Point2_i offset)
 {
-	using namespace DrawFunctions;
-
 	for (int i = topID; i < Count() && i < topID + visible_elements; i++)
 	{
 		if (i < 0)
 			continue;
 
-		int elem_offset_x = position.x + offset.x;
+		int elem_offset_x = position.x + offset.x + 1;
 		int elem_offset_y = position.y + offset.y + (i - topID) * CharHeight;
 
 		if (vertical_align == MenuVerticalAlignment::CENTER)
@@ -202,33 +200,44 @@ void MenuHolder::Draw(IScreen& screen, Point2_i offset)
 			elem_offset_y -= (visible_elements / 2) * CharHeight;
 		}
 
-		if (horizon_align == MenuHorizonAlignment::CENTER && style == MenuStyle::STYLE_3)
+		if (horizon_align == MenuHorizonAlignment::CENTER && menu_style == MenuStyle::STYLE_3)
 		{
-			elem_offset_x -= (TextWidth(GetText(i), font) / 2);
+			elem_offset_x -= leto::graphics::GetTextWidth(GetText(i), font, style) / 2;
 		}
 
-		DrawString(
-			screen,
-			{style == MenuStyle::STYLE_3 ? elem_offset_x : CharWidth + elem_offset_x, elem_offset_y},
+		bool inverse = menu_style == MenuStyle::STYLE_1 ? false : i == currentID;
+		LetoColor_V1 main_clr = inverse ? BlackColor : GetColor(i);
+		LetoColor_V1 back_clr = inverse ? GetColor(i) : BlackColor;
+		
+		leto::graphics::DrawString(
+			IScreen::ToHandle(&screen),
+			{
+				menu_style == MenuStyle::STYLE_3 ? elem_offset_x : CharWidth + elem_offset_x,
+				elem_offset_y,
+			},
 			GetText(i),
-			GetColor(i), BlackColor,
-			style == MenuStyle::STYLE_1 ? false : i == currentID, 
-			font);
+			GlyphFont::ToHandle(GlyphFont::Find(6, LFT_V1_MONO_NORMAL)),
+			main_clr,
+			back_clr,
+			style
+		);
 	}
 
 	static constexpr StaticText<8> symbol = ">";
 
-	if (style != MenuStyle::STYLE_3 && Count() > 0)
+	if (menu_style != MenuStyle::STYLE_3 && Count() > 0)
 	{
 		if (vertical_align == MenuVerticalAlignment::CENTER)
 		{
-			DrawString(
-				screen,
+			leto::graphics::DrawString(
+				IScreen::ToHandle(&screen),
 				position + offset,
 				symbol,
-				GetAddColor(currentID), BlackColor,
-				false,
-				font);
+				GlyphFont::ToHandle(GlyphFont::Find(6, LFT_V1_MONO_NORMAL)),
+				GetAddColor(currentID), 
+				TransparentColor,	
+				style
+			);
 			return;
 		}
 		
@@ -236,19 +245,18 @@ void MenuHolder::Draw(IScreen& screen, Point2_i offset)
 
 		if (id >= 0 || id < visible_elements)
 		{
-			DrawString(
-				screen,
+			leto::graphics::DrawString(
+				IScreen::ToHandle(&screen),
 				position + offset + Point2_i{0, id*CharHeight},
 				symbol,
-				GetAddColor(currentID), BlackColor,
-				false,
-				font);
+				GlyphFont::ToHandle(GlyphFont::Find(6, LFT_V1_MONO_NORMAL)),
+				GetAddColor(currentID),
+				TransparentColor,
+				style
+			);
 		}
 	}
 }
-
-#include <Input/SystemInputID.hpp>
-#include "MenuHolder.hpp"
 
 bool MenuHolder::ProcessInput(const AppEvent& event)
 {	

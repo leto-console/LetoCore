@@ -1,8 +1,7 @@
-/*
- * DialogMenu.hpp
- *
- *  Created on: Feb25, 2026
- *      Author: Timur
+/**
+ * @file DialogMenu.hpp
+ * @date Feb 25, 2026
+ * @author Rakhimov T.
  */
 
 #ifndef INC_UI_DIALOG_MENU_HPP_
@@ -15,11 +14,12 @@
 #include <Input/SystemInputID.hpp>
 #include <Input/Catchers/ButtonCatcher.hpp>
 #include <Input/ButtonEvent.hpp>
-#include <DrawFunctions/DrawLine.hpp>
-#include <DrawFunctions/DrawRectangle.hpp>
-#include <DrawFunctions/DrawText.hpp>
 
 #include <UI/Menu/ParamMenu.hpp>
+
+#include <LetoFunctions/Draw.hpp>
+#include <LetoFunctions/Font.hpp>
+#include <LetoFunctions/Globals.hpp>
 
 template <typename Param, uint8_t MaxSize>
 class DialogParamMenu : public ISceneObject
@@ -35,12 +35,12 @@ protected:
 
 	ButtonCatcher<DialogParamMenu> enter_catcher;
 
-	const IFont* font;
+	const LetoFont_V1* font{};
 
 public:
 	DialogParamMenu() : menu{ 3 }
 	{
-		font = IFont::FromHandle(leto_api_v1->Font->GetFont(7, 7, 0));
+		font = leto::font::FindFont(6, LFT_V1_MONO_NORMAL);
 		menu.SetStyle(MenuStyle::STYLE_3, font);
 		menu.SetHorizonAlignment(MenuHorizonAlignment::CENTER);
 		menu.Enable();
@@ -114,18 +114,16 @@ public:
 
 	void Draw(IScreen& screen, Point2_i offset = {}) override
 	{
-		using namespace DrawFunctions;
-
 		if (!IsActive())
 			return;
 		
 		Point2_i pos = position + offset;
 
 		int left{ 64 }, right{ };
-		int up{ 4 }, down{ 59 };
+		int up{ 4 }, down{ 65 };
 		for (int i = 0; i < TEXT_SIZE; ++i)
 		{
-			int w_2 = TextWidth(text[i], font) / 2;
+			int w_2 = leto::graphics::GetTextWidth(text[i], font) / 2;
 			if (pos.x - w_2 < left)
 				left = pos.x - w_2;
 			if (pos.x + w_2 > right)
@@ -133,7 +131,7 @@ public:
 		}
 		for (int i = 0; i < menu.Count(); ++i)
 		{
-			int w_2 = TextWidth(menu.GetText(i)) / 2;
+			int w_2 = leto::graphics::GetTextWidth(menu.GetText(i), font) / 2;
 			if (pos.x - w_2 < left)
 				left = pos.x - w_2;
 			if (pos.x + w_2 > right)
@@ -150,12 +148,16 @@ public:
 
 		// TODO: offset's
 		for (int i = 0; i < TEXT_SIZE; ++i)
-			DrawString(
-				screen,
-				{pos.x - TextWidth(text[i], font) / 2, 8 * (i + 1)},
+		{
+			leto::graphics::DrawString(
+				IScreen::ToHandle(&screen),
+				{pos.x - leto::graphics::GetTextWidth(text[i], font) / 2, 8 * (i + 1)},
 				text[i],
-				WhiteColor, BlackColor,
-				false, font);
+				font,
+				WhiteColor,
+				BlackColor
+			);
+		}
 
 		menu.Draw(screen, {pos.x, 36});
 	}
@@ -164,7 +166,7 @@ public:
 	{
 		if (menu.ProcessInput(input))
 			return true;
-		else if ((enter_catcher.ProcessInput(input)) && leto_api_v1->Globals->GetCurrentMs() - active_ms > 200)
+		else if ((enter_catcher.ProcessInput(input)) && leto::globals::GetCurrentMs() - active_ms > 200)
 			ready = true;
 
 		return true;
