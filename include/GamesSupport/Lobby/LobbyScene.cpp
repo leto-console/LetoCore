@@ -6,6 +6,8 @@
 #include <GamesSupport/BaseGame.hpp>
 #include <Input/SystemInputID.hpp>
 
+#include <LetoFunctions/Font.hpp>
+
 using namespace DrawFunctions;
 
 LobbyScene::LobbyScene(ISceneManager* game, uint8_t max_count, 
@@ -17,6 +19,7 @@ LobbyScene::LobbyScene(ISceneManager* game, uint8_t max_count,
     member_scene{ game, this, max_count, member_callback, ready_callback }
 {
     const IFont* font = IFont::FromHandle(leto_api_v1->Font->GetFont(7, 7, 1));
+    const LetoFont_V1* leto_font = leto::font::FindFont(6, LFT_V1_MONO_NORMAL);
 
     select_label.SetText("ИГРОВАЯ КОМНАТА");
     select_label.SetPosition({0, 10});
@@ -27,7 +30,7 @@ LobbyScene::LobbyScene(ISceneManager* game, uint8_t max_count,
 
     select_menu.InitBaseCatchers();
     select_menu.EnableReadyLogic();
-    select_menu.SetStyle(MenuStyle::STYLE_3, font);
+    select_menu.SetStyle(MenuStyle::STYLE_3, leto_font);
     select_menu.SetHorizonAlignment(MenuHorizonAlignment::CENTER);
     select_menu.SetPosition({80, 30});
     select_menu.Enable();

@@ -5,11 +5,13 @@
 #include <GamesSupport/BaseGame.hpp>
 #include <GamesSupport/Lobby/LobbyScene.hpp>
 #include <LetoFunctions/Globals.hpp>
+#include <LetoFunctions/Font.hpp>
 
 HostScene::HostScene(ISceneManager* game, LobbyScene* main_scene, uint8_t max_count, LobbyConnection_V1_Callback callback, LobbyReady_Callback on_ready) 
     : IScene{ game }, main_scene{ main_scene }, max_count{ max_count }, callback{ callback }, on_ready{ on_ready }
 {
     const IFont* font = IFont::FromHandle(leto_api_v1->Font->GetFont(7, 7, 1));
+    const LetoFont_V1* leto_font = leto::font::FindFont(6, LFT_V1_MONO_NORMAL);
 
     label_text.SetText("ИГРОВАЯ КОМНАТА");
     label_text.SetFont(font);
@@ -46,7 +48,7 @@ HostScene::HostScene(ISceneManager* game, LobbyScene* main_scene, uint8_t max_co
 
     menu.InitBaseCatchers();
     menu.EnableReadyLogic();
-    menu.SetStyle(MenuStyle::STYLE_3, font);
+    menu.SetStyle(MenuStyle::STYLE_3, leto_font);
     menu.SetHorizonAlignment(MenuHorizonAlignment::CENTER);
     menu.SetPosition({120, 55});
     menu.Enable();

@@ -26,7 +26,7 @@ namespace leto::graphics
         const char* text, uint32_t length, 
         const LetoFont_V1* font = nullptr, 
         LetoColor_V1 color = WhiteColor, LetoColor_V1 background = BlackColor,
-        LetoTextStyle_V1 style = {2,2})
+        LetoTextStyle_V1 style = {1,1})
     {
         leto_api_v1->Graphics->DrawString(screen, x, y, text, length, font, color, background, style);
     }
@@ -49,12 +49,12 @@ namespace leto::graphics
         StaticTextView text_view,
         const LetoFont_V1* font = nullptr, 
         LetoColor_V1 color = WhiteColor, LetoColor_V1 background = BlackColor,
-        LetoTextStyle_V1 style = {2,2})
+        LetoTextStyle_V1 style = {1,1})
 	{
 		DrawString(screen, point.x, point.y, text_view.ConstChar(), text_view.Capacity(), font, color, background, style);
 	}
 
-    inline uint32_t GetTextWidth(StaticTextView text_view, const LetoFont_V1* font, LetoTextStyle_V1 style = {2,2})
+    inline uint32_t GetTextWidth(StaticTextView text_view, const LetoFont_V1* font, LetoTextStyle_V1 style = {1,1})
     {
         return GetTextWidth(text_view.ConstChar(), text_view.Capacity(), font, style);
     }
