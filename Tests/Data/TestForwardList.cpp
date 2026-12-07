@@ -4,14 +4,19 @@
 #include <Data/ForwardList.hpp>
 
 static ArenaAllocator<1024> allocator;
+static ArenaAllocator<1024> other_allocator;
 
 static void* Alloc(uint32_t size) { return allocator.Alloc(size); }
 static void Free(const void* ptr) { return allocator.Free(ptr); }
+
+static void* OtherAlloc(uint32_t size) { return other_allocator.Alloc(size); }
+static void OtherFree(const void* ptr) { return other_allocator.Free(ptr); }
 
 class TestForwardList : public ::testing::Test
 {
 public:
     LetoAllocator_V1 leto_alloc { &Alloc, &Free };
+    LetoAllocator_V1 other_leto_alloc { &OtherAlloc, &OtherFree };
 
     int TestValue()
     {
@@ -21,6 +26,7 @@ public:
     void SetUp() override 
     {        
         allocator.Clear();
+        other_allocator.Clear();
     }
 
     void TearDown() override 
@@ -339,4 +345,392 @@ TEST_F(TestForwardList, ForeachCheck)
         EXPECT_EQ(val, check[idx++]);
     }
 
+}
+
+/*
+    Копия получает собственные узлы: значения, размер и аллокатор переходят
+    от оригинала, а правка одного списка не видна в другом
+*/
+TEST_F(TestForwardList, CopyConstructor)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+
+    // Act
+    ForwardList<int> copy{ list };
+
+    // Assert
+    EXPECT_EQ(copy.size(), 3);
+    EXPECT_EQ(copy.get_allocator(), &leto_alloc);
+    EXPECT_NE(copy.begin(), copy.end());
+
+    int check[] { 4, 5, 6 };
+    size_t idx = 0;
+    for (const int& val : copy)
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+
+    int value;
+    EXPECT_TRUE(copy.get(0, value));
+    EXPECT_EQ(value, 4);
+    EXPECT_TRUE(copy.get(2, value));
+    EXPECT_EQ(value, 6);
+    EXPECT_FALSE(copy.get(3, value));
+
+    // Act: правим оригинал
+    list.pop_back();
+
+    // Assert: копия не изменилась
+    EXPECT_EQ(list.size(), 2);
+    EXPECT_EQ(copy.size(), 3);
+    EXPECT_TRUE(copy.get(2, value));
+    EXPECT_EQ(value, 6);
+}
+
+/*
+    Копия пустого списка пуста, но помнит аллокатор оригинала
+*/
+TEST_F(TestForwardList, CopyConstructorEmpty)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+
+    // Act
+    ForwardList<int> copy{ list };
+
+    // Assert
+    EXPECT_EQ(copy.size(), 0);
+    EXPECT_TRUE(copy.empty());
+    EXPECT_EQ(copy.begin(), copy.end());
+    EXPECT_EQ(copy.get_allocator(), &leto_alloc);
+}
+
+/*
+    Копия списка без аллокатора не выделяет память
+*/
+TEST_F(TestForwardList, CopyConstructorWithoutAllocator)
+{
+    // Arrange
+    ForwardList<int> list;
+    list.push_back(1);
+
+    // Act
+    ForwardList<int> copy{ list };
+
+    // Assert
+    EXPECT_EQ(copy.size(), 0);
+    EXPECT_TRUE(copy.empty());
+    EXPECT_EQ(copy.get_allocator(), nullptr);
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+}
+
+/*
+    copy_from дописывает значения источника в конец, не трогая уже лежащие
+    элементы и не меняя сам источник
+*/
+TEST_F(TestForwardList, CopyFrom)
+{
+    // Arrange
+    ForwardList<int> source{ &leto_alloc };
+    source.push_back(4);
+    source.push_back(5);
+
+    ForwardList<int> target{ &leto_alloc };
+    target.push_back(1);
+
+    // Act
+    target.copy_from(source);
+
+    // Assert
+    EXPECT_EQ(target.size(), 3);
+
+    int check[] { 1, 4, 5 };
+    size_t idx = 0;
+    for (const int& val : target)
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+
+    EXPECT_EQ(source.size(), 2);
+
+    int value;
+    EXPECT_TRUE(source.get(0, value));
+    EXPECT_EQ(value, 4);
+    EXPECT_TRUE(source.get(1, value));
+    EXPECT_EQ(value, 5);
+}
+
+/*
+    copy_from пустого списка оставляет приёмник без изменений
+*/
+TEST_F(TestForwardList, CopyFromEmpty)
+{
+    // Arrange
+    ForwardList<int> empty_list{ &leto_alloc };
+
+    ForwardList<int> target{ &leto_alloc };
+    target.push_back(1);
+    target.push_back(2);
+
+    // Act
+    target.copy_from(empty_list);
+
+    // Assert
+    EXPECT_EQ(target.size(), 2);
+
+    int value;
+    EXPECT_TRUE(target.get(0, value));
+    EXPECT_EQ(value, 1);
+    EXPECT_TRUE(target.get(1, value));
+    EXPECT_EQ(value, 2);
+    EXPECT_FALSE(target.get(2, value));
+}
+
+/*
+    clear освобождает все узлы, но оставляет список пригодным к работе:
+    аллокатор сохраняется, новые элементы встают на место старых
+*/
+TEST_F(TestForwardList, Clear)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+
+    const int used_before = allocator.GetUsedBytes();
+    EXPECT_GT(used_before, 0);
+    const LetoAllocator_V1* list_allocator = list.get_allocator();
+
+    // Act
+    list.clear();
+
+    // Assert
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_TRUE(list.empty());
+    EXPECT_EQ(list.begin(), list.end());
+    EXPECT_EQ(list.cbegin(), list.cend());
+    EXPECT_EQ(list.get_allocator(), list_allocator);
+    EXPECT_LT(allocator.GetUsedBytes(), used_before);
+
+    // Act
+    list.push_back(7);
+
+    // Assert
+    int value;
+    EXPECT_EQ(list.size(), 1);
+    EXPECT_TRUE(list.get(0, value));
+    EXPECT_EQ(value, 7);
+    EXPECT_FALSE(list.get(1, value));
+}
+
+/*
+    Арена возвращает память только сверху: при вставке в начало узлы лежат в
+    обратном порядке, и clear освобождает всю занятую списком память
+*/
+TEST_F(TestForwardList, ClearReclaimsArena)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_front(6);
+    list.push_front(5);
+    list.push_front(4);
+    EXPECT_GT(allocator.GetUsedBytes(), 0);
+
+    // Act
+    list.clear();
+
+    // Assert
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+}
+
+/*
+    clear пустого списка безопасен
+*/
+TEST_F(TestForwardList, ClearEmpty)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+
+    // Act
+    list.clear();
+
+    // Assert
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_TRUE(list.empty());
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+}
+
+/*
+    set_allocator переносит элементы в память нового аллокатора, сохраняя
+    порядок, размер и доступ по индексу
+*/
+TEST_F(TestForwardList, SetAllocator)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
+
+    // Act
+    list.set_allocator(&other_leto_alloc);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), &other_leto_alloc);
+    EXPECT_EQ(list.size(), 3);
+    EXPECT_FALSE(list.empty());
+    EXPECT_NE(list.begin(), list.end());
+    EXPECT_GT(other_allocator.GetUsedBytes(), 0);
+
+    int check[] { 4, 5, 6 };
+    size_t idx = 0;
+    for (const int& val : list)
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+
+    int value;
+    EXPECT_TRUE(list.get(0, value));
+    EXPECT_EQ(value, 4);
+    EXPECT_TRUE(list.get(1, value));
+    EXPECT_EQ(value, 5);
+    EXPECT_TRUE(list.get(2, value));
+    EXPECT_EQ(value, 6);
+    EXPECT_FALSE(list.get(3, value));
+
+    // Act: дальнейшие вставки идут через новый аллокатор
+    const int new_used_before = other_allocator.GetUsedBytes();
+    list.push_back(7);
+
+    // Assert
+    EXPECT_EQ(list.size(), 4);
+    EXPECT_GT(other_allocator.GetUsedBytes(), new_used_before);
+    EXPECT_TRUE(list.get(3, value));
+    EXPECT_EQ(value, 7);
+}
+
+/*
+    set_allocator(nullptr) освобождает узлы; список остаётся пустым и без
+    аллокатора ничего не принимает
+*/
+TEST_F(TestForwardList, SetAllocatorToNull)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+
+    // Act
+    list.set_allocator(nullptr);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), nullptr);
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_TRUE(list.empty());
+    EXPECT_EQ(list.begin(), list.end());
+
+    const int used_after_release = allocator.GetUsedBytes();
+
+    // Act
+    list.push_back(6);
+
+    // Assert
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_TRUE(list.empty());
+    EXPECT_EQ(allocator.GetUsedBytes(), used_after_release);
+}
+
+/*
+    set_allocator на пустом списке только меняет аллокатор: старая арена
+    остаётся нетронутой
+*/
+TEST_F(TestForwardList, SetAllocatorEmpty)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+
+    // Act
+    list.set_allocator(&other_leto_alloc);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), &other_leto_alloc);
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_TRUE(list.empty());
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
+
+    // Act
+    list.push_back(1);
+
+    // Assert
+    int value;
+    EXPECT_EQ(list.size(), 1);
+    EXPECT_TRUE(list.get(0, value));
+    EXPECT_EQ(value, 1);
+    EXPECT_GT(other_allocator.GetUsedBytes(), 0);
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+}
+
+/*
+    set_allocator тем же аллокатором сохраняет содержимое и порядок
+*/
+TEST_F(TestForwardList, SetSameAllocator)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+
+    // Act
+    list.set_allocator(&leto_alloc);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), &leto_alloc);
+    EXPECT_EQ(list.size(), 3);
+
+    int check[] { 4, 5, 6 };
+    size_t idx = 0;
+    for (const int& val : list)
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+}
+
+/*
+    Повторный перенос не теряет элементов: возврат к прежнему аллокатору
+    сохраняет содержимое
+*/
+TEST_F(TestForwardList, SetAllocatorTwice)
+{
+    // Arrange
+    ForwardList<int> list{ &leto_alloc };
+    list.push_back(1);
+    list.push_back(2);
+
+    // Act
+    list.set_allocator(&other_leto_alloc);
+    list.set_allocator(&leto_alloc);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), &leto_alloc);
+    EXPECT_EQ(list.size(), 2);
+
+    int value;
+    EXPECT_TRUE(list.get(0, value));
+    EXPECT_EQ(value, 1);
+    EXPECT_TRUE(list.get(1, value));
+    EXPECT_EQ(value, 2);
+    EXPECT_FALSE(list.get(2, value));
 }
