@@ -67,18 +67,27 @@ public:
 	};
 
 public:
-
 	ForwardList(const LetoAllocator_V1* allocator = nullptr)
 		: allocator{ allocator }
 	{ }
 
+	ForwardList(const ForwardList& other) : ForwardList{ other.allocator }
+	{
+		copy_from(other);
+	}
+
 	~ForwardList()
 	{
-		while (!empty()) pop_front();
+		clear();
 	}
 
 	bool empty() const { return head == nullptr; }
 	size_t size() const { return m_size; }
+
+	void clear()
+	{
+		while (!empty()) pop_front();
+	}
 
 	void push_front(const T& value)
 	{
@@ -216,6 +225,19 @@ public:
 	ConstIterator cbegin() const { return begin(); }
 	ConstIterator cend() const { return end(); }
 
+	void copy_from(const ForwardList& other)
+	{
+		for (const T& val : other)
+			push_back(val);
+	}
+
+	void set_allocator(const LetoAllocator_V1* allocator)
+	{
+		ForwardList copy = *this;
+		clear();
+		this->allocator = allocator;
+		copy_from(copy);
+	}
 	const LetoAllocator_V1* get_allocator() const { return allocator; }
 
 protected:

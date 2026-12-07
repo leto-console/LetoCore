@@ -75,13 +75,23 @@ public:
 		: allocator{ allocator }
 	{ }
 
+	List(const List& other) : List{ other.allocator }
+	{
+		copy_from(other);
+	}
+
 	~List()
 	{
-		while (!empty()) pop_front();
+		clear();
 	}
 
 	bool empty() const { return head == nullptr; }
 	size_t size() const { return m_size; }
+
+	void clear()
+	{
+		while (!empty()) pop_front();
+	}
 
 	void push_front(const T& value)
 	{
@@ -250,6 +260,19 @@ public:
 	ConstIterator cbegin() const { return begin(); }
 	ConstIterator cend() const { return end(); }
 
+	void copy_from(const List& other)
+	{
+		for (const T& val : other)
+			push_back(val);
+	}
+
+	void set_allocator(const LetoAllocator_V1* allocator)
+	{
+		List copy = *this;
+		clear();
+		this->allocator = allocator;
+		copy_from(copy);
+	}
 	const LetoAllocator_V1* get_allocator() const { return allocator; }
 
 protected:
