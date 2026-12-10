@@ -233,7 +233,7 @@ public:
 
 	void init_allocator(const LetoAllocator_V1* allocator)
 	{
-		if (!allocator)
+		if (!this->allocator)
 			this->allocator = allocator;
 	}
 	const LetoAllocator_V1* get_allocator() const { return allocator; }

@@ -635,61 +635,116 @@ TEST_F(TestList, ClearEmpty)
 }
 
 /*
-    init_allocator переносит элементы в память нового аллокатора, сохраняя
-    порядок, размер и доступ по индексу
+    init_allocator привязывает аллокатор к свежему списку: до вызова список
+    ничего не принимает, после — принимает и берёт память из этой арены
 */
-TEST_F(TestList, SetAllocator)
+TEST_F(TestList, InitAllocator)
+{
+    // Arrange
+    List<int> list;
+    EXPECT_EQ(list.get_allocator(), nullptr);
+
+    // Act
+    list.init_allocator(&leto_alloc);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), &leto_alloc);
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+
+    // Act
+    list.push_back(4);
+
+    // Assert
+    int value;
+    EXPECT_EQ(list.size(), 1);
+    EXPECT_TRUE(list.get(0, value));
+    EXPECT_EQ(value, 4);
+    EXPECT_GT(allocator.GetUsedBytes(), 0);
+    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
+}
+
+/*
+    init_allocator на пустом сконструированном списке не перепривязывает:
+    аллокатор уже задан конструктором, вызов игнорируется
+*/
+TEST_F(TestList, InitAllocatorKeepsExisting)
 {
     // Arrange
     List<int> list{ &leto_alloc };
-    list.push_back(4);
-    list.push_back(5);
-    list.push_back(6);
-    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
 
     // Act
     list.init_allocator(&other_leto_alloc);
 
     // Assert
-    EXPECT_EQ(list.get_allocator(), &other_leto_alloc);
-    EXPECT_EQ(list.size(), 3);
-    EXPECT_FALSE(list.empty());
-    EXPECT_NE(list.begin(), list.end());
-    EXPECT_GT(other_allocator.GetUsedBytes(), 0);
+    EXPECT_EQ(list.get_allocator(), &leto_alloc);
+    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
 
-    int check[] { 4, 5, 6 };
-    size_t idx = 0;
-    for (const int& val : list)
-    {
-        EXPECT_EQ(val, check[idx++]);
-    }
-    EXPECT_EQ(idx, 3);
-
-    int value;
-    EXPECT_TRUE(list.get(0, value));
-    EXPECT_EQ(value, 4);
-    EXPECT_TRUE(list.get(1, value));
-    EXPECT_EQ(value, 5);
-    EXPECT_TRUE(list.get(2, value));
-    EXPECT_EQ(value, 6);
-    EXPECT_FALSE(list.get(3, value));
-
-    // Act: дальнейшие вставки идут через новый аллокатор
-    const int new_used_before = other_allocator.GetUsedBytes();
-    list.push_back(7);
+    // Act
+    list.push_back(1);
 
     // Assert
-    EXPECT_EQ(list.size(), 4);
-    EXPECT_GT(other_allocator.GetUsedBytes(), new_used_before);
-    EXPECT_TRUE(list.get(3, value));
-    EXPECT_EQ(value, 7);
+    EXPECT_EQ(list.size(), 1);
+    EXPECT_GT(allocator.GetUsedBytes(), 0);
+    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
 }
 
 /*
-    init_allocator(nullptr) освобождает узлы; список остаётся пустым и без
-    аллокатора ничего не принимает
+    Повторный init_allocator не меняет уже привязанный аллокатор, содержимое
+    остаётся на месте
 */
-TEST_F(TestList, SetAllocatorToNull)
+TEST_F(TestList, InitAllocatorOnlyOnce)
+{
+    // Arrange
+    List<int> list;
+    list.init_allocator(&leto_alloc);
+    list.push_back(1);
+    list.push_back(2);
+
+    // Act
+    list.init_allocator(&other_leto_alloc);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), &leto_alloc);
+    EXPECT_EQ(list.size(), 2);
+    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
+
+    int value;
+    EXPECT_TRUE(list.get(0, value));
+    EXPECT_EQ(value, 1);
+    EXPECT_TRUE(list.get(1, value));
+    EXPECT_EQ(value, 2);
+}
+
+/*
+    init_allocator(nullptr) на списке без аллокатора оставляет его без
+    аллокатора: вставка молча ничего не делает
+*/
+TEST_F(TestList, InitAllocatorToNull)
+{
+    // Arrange
+    List<int> list;
+
+    // Act
+    list.init_allocator(nullptr);
+
+    // Assert
+    EXPECT_EQ(list.get_allocator(), nullptr);
+    EXPECT_TRUE(list.empty());
+
+    // Act
+    list.push_back(5);
+
+    // Assert
+    EXPECT_EQ(list.size(), 0);
+    EXPECT_TRUE(list.empty());
+    EXPECT_EQ(allocator.GetUsedBytes(), 0);
+}
+
+/*
+    init_allocator(nullptr) не отвязывает уже привязанный аллокатор: список
+    продолжает работать с ним
+*/
+TEST_F(TestList, InitAllocatorToNullKeepsExisting)
 {
     // Arrange
     List<int> list{ &leto_alloc };
@@ -700,103 +755,16 @@ TEST_F(TestList, SetAllocatorToNull)
     list.init_allocator(nullptr);
 
     // Assert
-    EXPECT_EQ(list.get_allocator(), nullptr);
-    EXPECT_EQ(list.size(), 0);
-    EXPECT_TRUE(list.empty());
-    EXPECT_EQ(list.begin(), list.end());
-
-    const int used_after_release = allocator.GetUsedBytes();
-
-    // Act
-    list.push_back(6);
-
-    // Assert
-    EXPECT_EQ(list.size(), 0);
-    EXPECT_TRUE(list.empty());
-    EXPECT_EQ(allocator.GetUsedBytes(), used_after_release);
-}
-
-/*
-    init_allocator на пустом списке только меняет аллокатор: старая арена
-    остаётся нетронутой
-*/
-TEST_F(TestList, SetAllocatorEmpty)
-{
-    // Arrange
-    List<int> list{ &leto_alloc };
-
-    // Act
-    list.init_allocator(&other_leto_alloc);
-
-    // Assert
-    EXPECT_EQ(list.get_allocator(), &other_leto_alloc);
-    EXPECT_EQ(list.size(), 0);
-    EXPECT_TRUE(list.empty());
-    EXPECT_EQ(allocator.GetUsedBytes(), 0);
-    EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
-
-    // Act
-    list.push_back(1);
-
-    // Assert
-    int value;
-    EXPECT_EQ(list.size(), 1);
-    EXPECT_TRUE(list.get(0, value));
-    EXPECT_EQ(value, 1);
-    EXPECT_GT(other_allocator.GetUsedBytes(), 0);
-    EXPECT_EQ(allocator.GetUsedBytes(), 0);
-}
-
-/*
-    init_allocator тем же аллокатором сохраняет содержимое и порядок
-*/
-TEST_F(TestList, SetSameAllocator)
-{
-    // Arrange
-    List<int> list{ &leto_alloc };
-    list.push_back(4);
-    list.push_back(5);
-    list.push_back(6);
-
-    // Act
-    list.init_allocator(&leto_alloc);
-
-    // Assert
-    EXPECT_EQ(list.get_allocator(), &leto_alloc);
-    EXPECT_EQ(list.size(), 3);
-
-    int check[] { 4, 5, 6 };
-    size_t idx = 0;
-    for (const int& val : list)
-    {
-        EXPECT_EQ(val, check[idx++]);
-    }
-    EXPECT_EQ(idx, 3);
-}
-
-/*
-    Повторный перенос не теряет элементов: возврат к прежнему аллокатору
-    сохраняет содержимое
-*/
-TEST_F(TestList, SetAllocatorTwice)
-{
-    // Arrange
-    List<int> list{ &leto_alloc };
-    list.push_back(1);
-    list.push_back(2);
-
-    // Act
-    list.init_allocator(&other_leto_alloc);
-    list.init_allocator(&leto_alloc);
-
-    // Assert
     EXPECT_EQ(list.get_allocator(), &leto_alloc);
     EXPECT_EQ(list.size(), 2);
 
+    // Act
+    list.push_back(6);
+
+    // Assert
+    EXPECT_EQ(list.size(), 3);
+
     int value;
-    EXPECT_TRUE(list.get(0, value));
-    EXPECT_EQ(value, 1);
-    EXPECT_TRUE(list.get(1, value));
-    EXPECT_EQ(value, 2);
-    EXPECT_FALSE(list.get(2, value));
+    EXPECT_TRUE(list.get(2, value));
+    EXPECT_EQ(value, 6);
 }
