@@ -266,12 +266,10 @@ public:
 			push_back(val);
 	}
 
-	void set_allocator(const LetoAllocator_V1* allocator)
+	void init_allocator(const LetoAllocator_V1* allocator)
 	{
-		List copy = *this;
-		clear();
-		this->allocator = allocator;
-		copy_from(copy);
+		if (!allocator)
+			this->allocator = allocator;
 	}
 	const LetoAllocator_V1* get_allocator() const { return allocator; }
 

@@ -569,7 +569,7 @@ TEST_F(TestForwardList, ClearEmpty)
 }
 
 /*
-    set_allocator переносит элементы в память нового аллокатора, сохраняя
+    init_allocator переносит элементы в память нового аллокатора, сохраняя
     порядок, размер и доступ по индексу
 */
 TEST_F(TestForwardList, SetAllocator)
@@ -582,7 +582,7 @@ TEST_F(TestForwardList, SetAllocator)
     EXPECT_EQ(other_allocator.GetUsedBytes(), 0);
 
     // Act
-    list.set_allocator(&other_leto_alloc);
+    list.init_allocator(&other_leto_alloc);
 
     // Assert
     EXPECT_EQ(list.get_allocator(), &other_leto_alloc);
@@ -620,7 +620,7 @@ TEST_F(TestForwardList, SetAllocator)
 }
 
 /*
-    set_allocator(nullptr) освобождает узлы; список остаётся пустым и без
+    init_allocator(nullptr) освобождает узлы; список остаётся пустым и без
     аллокатора ничего не принимает
 */
 TEST_F(TestForwardList, SetAllocatorToNull)
@@ -631,7 +631,7 @@ TEST_F(TestForwardList, SetAllocatorToNull)
     list.push_back(5);
 
     // Act
-    list.set_allocator(nullptr);
+    list.init_allocator(nullptr);
 
     // Assert
     EXPECT_EQ(list.get_allocator(), nullptr);
@@ -651,7 +651,7 @@ TEST_F(TestForwardList, SetAllocatorToNull)
 }
 
 /*
-    set_allocator на пустом списке только меняет аллокатор: старая арена
+    init_allocator на пустом списке только меняет аллокатор: старая арена
     остаётся нетронутой
 */
 TEST_F(TestForwardList, SetAllocatorEmpty)
@@ -660,7 +660,7 @@ TEST_F(TestForwardList, SetAllocatorEmpty)
     ForwardList<int> list{ &leto_alloc };
 
     // Act
-    list.set_allocator(&other_leto_alloc);
+    list.init_allocator(&other_leto_alloc);
 
     // Assert
     EXPECT_EQ(list.get_allocator(), &other_leto_alloc);
@@ -682,7 +682,7 @@ TEST_F(TestForwardList, SetAllocatorEmpty)
 }
 
 /*
-    set_allocator тем же аллокатором сохраняет содержимое и порядок
+    init_allocator тем же аллокатором сохраняет содержимое и порядок
 */
 TEST_F(TestForwardList, SetSameAllocator)
 {
@@ -693,7 +693,7 @@ TEST_F(TestForwardList, SetSameAllocator)
     list.push_back(6);
 
     // Act
-    list.set_allocator(&leto_alloc);
+    list.init_allocator(&leto_alloc);
 
     // Assert
     EXPECT_EQ(list.get_allocator(), &leto_alloc);
@@ -720,8 +720,8 @@ TEST_F(TestForwardList, SetAllocatorTwice)
     list.push_back(2);
 
     // Act
-    list.set_allocator(&other_leto_alloc);
-    list.set_allocator(&leto_alloc);
+    list.init_allocator(&other_leto_alloc);
+    list.init_allocator(&leto_alloc);
 
     // Assert
     EXPECT_EQ(list.get_allocator(), &leto_alloc);
