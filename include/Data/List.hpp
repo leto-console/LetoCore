@@ -75,13 +75,23 @@ public:
 		: allocator{ allocator }
 	{ }
 
+	List(const List& other) : List{ other.allocator }
+	{
+		extend_back(other);
+	}
+
 	~List()
 	{
-		while (!empty()) pop_front();
+		clear();
 	}
 
 	bool empty() const { return head == nullptr; }
 	size_t size() const { return m_size; }
+
+	void clear()
+	{
+		while (!empty()) pop_front();
+	}
 
 	void push_front(const T& value)
 	{
@@ -250,6 +260,33 @@ public:
 	ConstIterator cbegin() const { return begin(); }
 	ConstIterator cend() const { return end(); }
 
+	/**
+	* @brief Добавить значения источника в конец, сохраняя их порядок
+	*/
+	void extend_back(const List& other)
+	{
+		for (const T& val : other)
+			push_back(val);
+	}
+
+	/**
+	* @brief Добавить значения источника в начало
+	*
+	* push_front ставит каждый следующий элемент перед предыдущим, поэтому
+	* значения источника оказываются в обратном порядке: (1, 2, 3) даёт
+	* 3, 2, 1 перед прежними элементами.
+	*/
+	void extend_front(const List& other)
+	{
+		for (const T& val : other)
+			push_front(val);
+	}
+
+	void init_allocator(const LetoAllocator_V1* allocator)
+	{
+		if (!this->allocator)
+			this->allocator = allocator;
+	}
 	const LetoAllocator_V1* get_allocator() const { return allocator; }
 
 protected:
