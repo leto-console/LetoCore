@@ -1,10 +1,10 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 echo "[LetoCore] Собираем проект..."
 set -e
 
 (
-    cd "$(dirname "${BASH_SOURCE}")" || exit 1
+    cd "$(dirname "$0")" || exit 1
 
     case "$(uname -s)" in
         Darwin) ./preset_setup.sh LetoCore macos-debug ;;
