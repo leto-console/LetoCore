@@ -496,10 +496,10 @@ TEST_F(TestList, CopyConstructorWithoutAllocator)
 }
 
 /*
-    copy_from дописывает значения источника в конец, не трогая уже лежащие
-    элементы и не меняя сам источник
+    extend_back дописывает значения источника в конец, сохраняя их порядок,
+    не трогая уже лежащие элементы и не меняя сам источник
 */
-TEST_F(TestList, CopyFrom)
+TEST_F(TestList, ExtendBack)
 {
     // Arrange
     List<int> source{ &leto_alloc };
@@ -510,7 +510,7 @@ TEST_F(TestList, CopyFrom)
     target.push_back(1);
 
     // Act
-    target.copy_from(source);
+    target.extend_back(source);
 
     // Assert
     EXPECT_EQ(target.size(), 3);
@@ -533,9 +533,41 @@ TEST_F(TestList, CopyFrom)
 }
 
 /*
-    copy_from пустого списка оставляет приёмник без изменений
+    extend_front ставит значения источника перед прежними элементами;
+    порядок внутри добавленной группы обратный, потому что push_front
+    вставляет каждый следующий элемент перед предыдущим
 */
-TEST_F(TestList, CopyFromEmpty)
+TEST_F(TestList, ExtendFront)
+{
+    // Arrange
+    List<int> source{ &leto_alloc };
+    source.push_back(4);
+    source.push_back(5);
+
+    List<int> target{ &leto_alloc };
+    target.push_back(1);
+
+    // Act
+    target.extend_front(source);
+
+    // Assert
+    EXPECT_EQ(target.size(), 3);
+
+    int check[] { 5, 4, 1 };
+    size_t idx = 0;
+    for (const int& val : target)
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+
+    EXPECT_EQ(source.size(), 2);
+}
+
+/*
+    extend_back пустого источника оставляет приёмник без изменений
+*/
+TEST_F(TestList, ExtendBackEmpty)
 {
     // Arrange
     List<int> empty_list{ &leto_alloc };
@@ -545,7 +577,7 @@ TEST_F(TestList, CopyFromEmpty)
     target.push_back(2);
 
     // Act
-    target.copy_from(empty_list);
+    target.extend_back(empty_list);
 
     // Assert
     EXPECT_EQ(target.size(), 2);
@@ -556,6 +588,72 @@ TEST_F(TestList, CopyFromEmpty)
     EXPECT_TRUE(target.get(1, value));
     EXPECT_EQ(value, 2);
     EXPECT_FALSE(target.get(2, value));
+}
+
+/*
+    extend_front пустого источника оставляет приёмник без изменений
+*/
+TEST_F(TestList, ExtendFrontEmpty)
+{
+    // Arrange
+    List<int> empty_list{ &leto_alloc };
+
+    List<int> target{ &leto_alloc };
+    target.push_back(1);
+    target.push_back(2);
+
+    // Act
+    target.extend_front(empty_list);
+
+    // Assert
+    EXPECT_EQ(target.size(), 2);
+
+    int value;
+    EXPECT_TRUE(target.get(0, value));
+    EXPECT_EQ(value, 1);
+    EXPECT_TRUE(target.get(1, value));
+    EXPECT_EQ(value, 2);
+    EXPECT_FALSE(target.get(2, value));
+}
+
+/*
+    extend_back дописывает в пустой приёмник, а extend_front — то же, но
+    порядок группы обратный
+*/
+TEST_F(TestList, ExtendEmptyTarget)
+{
+    // Arrange
+    List<int> source{ &leto_alloc };
+    source.push_back(1);
+    source.push_back(2);
+
+    List<int> back_target{ &leto_alloc };
+    List<int> front_target{ &leto_alloc };
+
+    // Act
+    back_target.extend_back(source);
+    front_target.extend_front(source);
+
+    // Assert
+    EXPECT_EQ(back_target.size(), 2);
+    EXPECT_EQ(front_target.size(), 2);
+
+    int check_back[] { 1, 2 };
+    int check_front[] { 2, 1 };
+
+    size_t idx = 0;
+    for (const int& val : back_target)
+    {
+        EXPECT_EQ(val, check_back[idx++]);
+    }
+    EXPECT_EQ(idx, 2);
+
+    idx = 0;
+    for (const int& val : front_target)
+    {
+        EXPECT_EQ(val, check_front[idx++]);
+    }
+    EXPECT_EQ(idx, 2);
 }
 
 /*

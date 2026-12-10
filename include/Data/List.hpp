@@ -77,7 +77,7 @@ public:
 
 	List(const List& other) : List{ other.allocator }
 	{
-		copy_from(other);
+		extend_back(other);
 	}
 
 	~List()
@@ -260,10 +260,26 @@ public:
 	ConstIterator cbegin() const { return begin(); }
 	ConstIterator cend() const { return end(); }
 
-	void copy_from(const List& other)
+	/**
+	* @brief Добавить значения источника в конец, сохраняя их порядок
+	*/
+	void extend_back(const List& other)
 	{
 		for (const T& val : other)
 			push_back(val);
+	}
+
+	/**
+	* @brief Добавить значения источника в начало
+	*
+	* push_front ставит каждый следующий элемент перед предыдущим, поэтому
+	* значения источника оказываются в обратном порядке: (1, 2, 3) даёт
+	* 3, 2, 1 перед прежними элементами.
+	*/
+	void extend_front(const List& other)
+	{
+		for (const T& val : other)
+			push_front(val);
 	}
 
 	void init_allocator(const LetoAllocator_V1* allocator)
