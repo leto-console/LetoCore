@@ -1,12 +1,10 @@
-/*
- * SceneManager.hpp
- *
- *  Created on: Aug 05, 2026
- *      Author: Timur
+/**
+ * @file SceneManager.hpp
+ * @date Aug 05, 2026
+ * @author Rakhimov T.
  */
 
-#ifndef INC_SCENE_MANAGER_SCENE_MANAGER_HPP_
-#define INC_SCENE_MANAGER_SCENE_MANAGER_HPP_
+#pragma once
 
 #include <SceneManager/IScene.hpp>
 #include <SceneManager/ISceneBuilder.hpp>
@@ -20,7 +18,6 @@
 
 #include <Data/ArenaAllocator.hpp>
 #include <Data/RingFIFO_Static.hpp>
-#include <UI/CapacityIndicatorUI.hpp>
 
 #include <Graphics/IDrawer.hpp>
 
@@ -173,5 +170,3 @@ public:
         return GetCurrentScene() && GetCurrentScene()->MainProcessInput(event);
     }
 };
-
-#endif
