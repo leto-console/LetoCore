@@ -68,7 +68,7 @@ public:
 	/**
 	 * @brief Главная функция, вызываемая при входе в сцену
 	 */
-	void MainOnShow() 
+	virtual void MainOnShow() 
 	{
 		OnShow();
 		for (ISceneObject*& obj : objects)
@@ -78,7 +78,7 @@ public:
 	/**
 	 * @brief Главная функция, вызываемая при выходе из сцены
 	 */
-	void MainOnHide() 
+	virtual void MainOnHide() 
 	{
 		OnHide();
 		for (ISceneObject*& obj : objects)
@@ -88,7 +88,7 @@ public:
 	/**
 	 * @brief Главная функция отрисовки сцены
 	 */
-	void MainDraw(IScreen& screen) 
+	virtual void MainDraw(IScreen& screen) 
 	{
 		for (ISceneObject*& obj : objects.reversed())
 			obj->MainDraw(screen);
@@ -98,7 +98,7 @@ public:
 	/**
 	 * @brief Главная функция фоновой обработки
 	 */
-	void MainLoop()
+	virtual void MainLoop()
 	{
 		for (ISceneObject*& obj : objects)
 			obj->MainLoop();
@@ -108,7 +108,7 @@ public:
 	/**
 	 * @brief Главная функция обработки событий
 	 */
-	bool MainProcessInput(const AppEvent& event)
+	virtual bool MainProcessInput(const AppEvent& event)
 	{
 		for (ISceneObject*& obj : objects)
 		{
