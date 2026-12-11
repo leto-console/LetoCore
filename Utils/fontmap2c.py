@@ -60,6 +60,7 @@ import os
 import re
 import struct
 import sys
+import tempfile
 
 # --- классификация пикселей -------------------------------------------------
 INK = 0      # чёрный  (активный пиксель глифа)
@@ -890,7 +891,10 @@ def build_arg_parser():
                '  # в шрифте есть реальный символ-квадрат: не считать заливку пустотой\n'
                '  python3 fontmap2c.py font.bmp ru_font --skip-empty --keep-solid\n'
                '  # прежняя полярность байтов (1 = чёрный пиксель, 0 = белый):\n'
-               '  python3 fontmap2c.py font.bmp ru_font --bit-polarity high\n')
+               '  python3 fontmap2c.py font.bmp ru_font --bit-polarity high\n'
+               '  # обмен с редактором шрифтов: карта -> TTF и обратно\n'
+               '  python3 fontmap2c.py font.bmp x --to-ttf font.ttf\n'
+               '  python3 fontmap2c.py x out --from-ttf font.ttf --cell 7x7\n')
     ap.add_argument('image', nargs='?', help='входной несжатый BMP (.bmp) с картой глифов')
     ap.add_argument('output_name', nargs='?',
                     help='имя output_name.h / output_name.cpp (можно с путём, '
@@ -928,6 +932,21 @@ def build_arg_parser():
                          'удобно как AND-маска «пробойки» чёрного; high: прежний формат '
                          '1 = чёрный, 0 = белый (пустая ячейка = 0x00) — как ожидает '
                          'потребитель вида «GetPixel() == true -> рисовать пиксель»')
+    ap.add_argument('--to-ttf', metavar='OUT.ttf',
+                    help='не писать .h/.cpp, а сохранить карту в TTF (для редактора '
+                         'шрифтов и проверки текста). Соответствие ячейка->код '
+                         'задаётся --codepoints, иначе подставляется известное для '
+                         '96 (ascii 32..127) и 66 (русская таблица IFont) ячеек')
+    ap.add_argument('--from-ttf', metavar='IN.ttf',
+                    help='не читать BMP, а растеризовать TTF в лист IN.ttf -> .bmp '
+                         '(нужен --cell WxH); дальше лист идёт обычным путём в .h/.cpp')
+    ap.add_argument('--cell', metavar='WxH',
+                    help='размер ячейки для --from-ttf, например 7x7')
+    ap.add_argument('--codepoints', metavar='SPEC',
+                    help='коды символов для --to-ttf: 32-127, 0x410-0x43f, или '
+                         'список через запятую')
+    ap.add_argument('--threshold', type=float, default=0.5, metavar='F',
+                    help='порог покрытия при растеризации TTF (default: 0.5)')
     ap.add_argument('--preview', action='store_true',
                     help='ASCII-отрисовка всех глифов в stdout')
     ap.add_argument('--quiet', action='store_true', help='не печатать сводку')
@@ -971,15 +990,76 @@ def summarize(opts, res, written):
             sys.stdout.write('     skipped: %s\n' % '; '.join(res['skipped']))
 
 
+def run_ttf_mode(opts):
+    """--to-ttf (BMP -> TTF) и --from-ttf (TTF -> BMP -> обычный путь в .h/.cpp)."""
+    import fontmap_ttf as ttf
+
+    if opts.to_ttf and opts.from_ttf:
+        raise FontmapError('--to-ttf и --from-ttf взаимоисключающие')
+
+    if opts.to_ttf:
+        if not opts.image:
+            raise FontmapError('--to-ttf требует входную .bmp карту')
+        res = run_pipeline(opts)
+        cells = res['kept']
+        if opts.codepoints:
+            codepoints = ttf.parse_codepoints(opts.codepoints)
+        else:
+            codepoints = ttf.guess_codepoints(len(cells))
+            if codepoints is None:
+                raise FontmapError('ячеек %d — правило соответствия неизвестно, '
+                                   'задай --codepoints' % len(cells))
+        widths = [c.width for c in cells]
+        advance = max(widths)
+        ttf.build_ttf(cells, codepoints, opts.to_ttf, fixed_advance=advance)
+        if not opts.quiet:
+            sys.stdout.write('[ok] %s: %d глифов %dx%d px, advance=%d px -> %s\n'
+                             % (opts.image, len(cells), min(widths), cells[0].height,
+                                advance, opts.to_ttf))
+        return 0
+
+    if not opts.output_name:
+        raise FontmapError('--from-ttf требует output_name для .h/.cpp')
+    width, height = (int(v) for v in opts.cell.lower().split('x'))
+    if opts.codepoints:
+        codepoints = ttf.parse_codepoints(opts.codepoints)
+    else:
+        codepoints = list(range(32, 128))
+    with tempfile.TemporaryDirectory() as tmp:
+        sheet = os.path.join(tmp, 'sheet.bmp')
+        ttf.build_sheet(opts.from_ttf, codepoints, width, height, sheet,
+                        threshold=opts.threshold)
+        opts.image = sheet
+        res = run_pipeline(opts)
+        written = [os.path.relpath(p) for p in write_outputs(res)]
+    if not opts.quiet:
+        sys.stdout.write('[ok] %s: %d глифов %dx%d px -> %s\n'
+                         % (opts.from_ttf, len(res['kept']), width, height,
+                            ', '.join(written)))
+    return 0
+
+
 def main(argv=None):
     ap = build_arg_parser()
     opts = ap.parse_args(argv)
-    if not opts.image or not opts.output_name:
-        ap.error('нужны аргументы <image.bmp> и <output_name> (см. --help)')
+    if opts.from_ttf and not opts.cell:
+        ap.error('--from-ttf требует --cell WxH')
+    if opts.cell and not opts.from_ttf:
+        ap.error('--cell работает только вместе с --from-ttf')
+    if opts.codepoints and not (opts.to_ttf or opts.from_ttf):
+        ap.error('--codepoints работает только вместе с --to-ttf/--from-ttf')
     if not 0.0 < opts.solid_coverage <= 1.0:
         ap.error('--solid-coverage должен быть в интервале (0, 1]')
     if not opts.skip_empty and (opts.keep_solid or opts.solid_coverage != 1.0):
         ap.error('--keep-solid и --solid-coverage работают только вместе с --skip-empty')
+    if opts.to_ttf or opts.from_ttf:
+        try:
+            return run_ttf_mode(opts)
+        except (FontmapError, ValueError, RuntimeError) as exc:
+            sys.stderr.write('ERROR: %s\n' % exc)
+            return 1
+    if not opts.image or not opts.output_name:
+        ap.error('нужны аргументы <image.bmp> и <output_name> (см. --help)')
     try:
         res = run_pipeline(opts)
         written = [os.path.relpath(p) for p in write_outputs(res)]

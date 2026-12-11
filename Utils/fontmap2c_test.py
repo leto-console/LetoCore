@@ -19,8 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fontmap2c import (FRAME, FontmapError, INK_BIT_HIGH, INK_BIT_LOW,
                        ascii_preview, bmp_header_info, build_arg_parser,
-                       load_bmp_raw, load_bmp_with_pillow, ru_plural,
-                       run_pipeline, write_outputs)
+                       load_bmp_raw, load_bmp_with_pillow, load_font_bitmap,
+                       ru_plural, run_pipeline, write_outputs)
 
 
 BLACK = (0x00, 0x00, 0x00)
@@ -439,6 +439,38 @@ def run_tests():
     t.ok('.cpp не дублирует include GlyphData (берёт из своего .h)',
          '#include "Graphics/GlyphData.hpp"' not in c_text,
          [l for l in c_text.splitlines() if l.startswith('#include')])
+
+    # 9) обмен с TTF: BMP -> TTF -> лист -> та же маска глифов
+    try:
+        import fontmap_ttf
+        have_ttf = True
+    except ImportError:
+        have_ttf = False
+    if have_ttf:
+        src = p('map_ttf.bmp')
+        write_test_bmp(src, make_font_map(4, 4, 8, 1, 1,
+                                          lambda r, c, x, y: c == 0 and y == x))
+        r1 = t.pipeline(src, p('out_ttf_src'))
+        cells1 = r1['kept']
+        ttf_path = p('out.ttf')
+        fontmap_ttf.build_ttf(cells1, list(range(32, 32 + len(cells1))), ttf_path,
+                              fixed_advance=4)
+        sheet = p('rt.bmp')
+        fontmap_ttf.build_sheet(ttf_path, list(range(32, 32 + len(cells1))),
+                                4, 8, sheet)
+        _w, _h, rows, _info = load_font_bitmap(sheet)
+        stroke = tuple(fontmap_ttf.STROKE_RGB)
+        got = []
+        for index in range(len(cells1)):
+            row, col = divmod(index, 16)
+            x0, y0 = 1 + col * 5, 1 + row * 9
+            got.append([[rows[y0 + y][x0 + x] == stroke for x in range(4)]
+                        for y in range(8)])
+        t.ok('ttf: BMP -> TTF -> лист сохраняет маску глифов',
+             got == [fontmap_ttf.cell_rows(c) for c in cells1],
+             got[:1] + [fontmap_ttf.cell_rows(cells1[0])])
+    else:
+        sys.stdout.write('[skip] fontTools не установлен — обмен с TTF не проверен\n')
 
     sys.stdout.write('\n%s\n' % ('TESTS: ALL PASSED' if t.failed == 0
                                  else 'TESTS: %d FAILED' % t.failed))
