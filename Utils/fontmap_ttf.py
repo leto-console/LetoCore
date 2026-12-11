@@ -18,8 +18,9 @@ fontmap_ttf.py — обмен карт шрифтов LetoCore с TTF.
 имена обратны видимому, верить байтам). Поэтому контур строится там, где бит
 равен 1, и при обратной записи штрих снова белый на почти-чёрном фоне.
 
-Соответствия «ячейка -> код символа» в артефактах нет: оно задаётся аргументом
---codepoints, а для штатных количеств ячеек подставляется известное правило.
+Соответствия «ячейка -> код символа» в артефактах нет: оно задаётся порядком
+карт. Первая карта — всегда ASCII (96 ячеек), вторая — русская таблица IFont
+(66 глифов), поэтому один TTF содержит обе и переопределять коды нечем.
 
 tracking_px нужен потому, что часть глифов нарисована вплотную к границе ячейки
 и при нулевом трекинге на ПК касается соседа. На обратную растеризацию это не
@@ -27,7 +28,6 @@ tracking_px нужен потому, что часть глифов нарисо
 """
 
 import struct
-import sys
 
 # --- палитра листа ----------------------------------------------------------
 FRAME_RGB = (0x68, 0x89, 0xAF)   # сине-серая рамка, как в скоммиченных картах
@@ -41,30 +41,11 @@ GRID_COLS = 16
 RUS_CODEPOINTS = (list(range(0x410, 0x410 + 48))
                   + list(range(0x440, 0x440 + 16))
                   + [0x0401, 0x0451])
+ASCII_CODEPOINTS = list(range(0x20, 0x20 + 96))
 
-
-def guess_codepoints(count):
-    """Известные правила для штатных количеств ячеек; иначе None."""
-    if count == 96:
-        return list(range(32, 128))
-    if count == 66:
-        return list(RUS_CODEPOINTS)
-    return None
-
-
-def parse_codepoints(spec):
-    """'32-127' | '0x410-0x43f' | '0x410,0x411,0x451' -> список int."""
-    out = []
-    for part in spec.replace(' ', '').split(','):
-        if not part:
-            continue
-        lo, _, hi = part.partition('-')
-        start = int(lo, 0)
-        end = int(hi, 0) if hi else start
-        if end < start:
-            raise ValueError('пустой диапазон: %r' % part)
-        out.extend(range(start, end + 1))
-    return out
+# Раскладка карт: первая карта — ASCII, вторая — русская таблица.
+ASCII_CELLS = len(ASCII_CODEPOINTS)    # 96
+RUS_CELLS = len(RUS_CODEPOINTS)        # 66
 
 
 # --- BMP -> TTF -------------------------------------------------------------
@@ -110,8 +91,7 @@ def build_ttf(cells, codepoints, out_path, family='LetoPixel',
     if not cells:
         raise ValueError('нет ячеек для конвертации')
     if len(cells) != len(codepoints):
-        raise ValueError('ячеек %d, а кодов символов %d — задай --codepoints'
-                         % (len(cells), len(codepoints)))
+        raise ValueError('ячеек %d, а кодов символов %d' % (len(cells), len(codepoints)))
     if tracking_px < 0:
         raise ValueError('tracking_px не может быть отрицательным: %d' % tracking_px)
 
@@ -199,8 +179,13 @@ def glyph_bitmap(ttf_path, codepoint, width, height, units_per_pixel=32,
 
 def build_sheet(ttf_path, codepoints, cell_width, cell_height, out_path,
                 cols=GRID_COLS, threshold=0.5, baseline_row=None,
-                units_per_pixel=32):
-    """TTF -> обычный лист: 1 px рамка, по глифу в ячейке, слева-направо сверху вниз."""
+                units_per_pixel=32, solid_tail=False):
+    """TTF -> обычный лист: 1 px рамка, по глифу в ячейке, слева-направо сверху вниз.
+
+    solid_tail: незанятые ячейки последнего ряда залить сплошь — так нарисованы
+    скоммиченные русские карты (хвост таблицы), иначе парсер видит там поле и
+    сливает его с рамкой.
+    """
     if not codepoints:
         raise ValueError('пустой список кодов символов')
     rows_n = (len(codepoints) + cols - 1) // cols
@@ -217,4 +202,12 @@ def build_sheet(ttf_path, codepoints, cell_width, cell_height, out_path,
         for y in range(cell_height):
             for x in range(cell_width):
                 pixels[y0 + y][x0 + x] = STROKE_RGB if art[y][x] else FIELD_RGB
+    if solid_tail:
+        for index in range(len(codepoints), rows_n * cols):
+            row, col = divmod(index, cols)
+            x0 = 1 + col * (cell_width + 1)
+            y0 = 1 + row * (cell_height + 1)
+            for y in range(cell_height):
+                for x in range(cell_width):
+                    pixels[y0 + y][x0 + x] = STROKE_RGB
     return write_bmp(out_path, pixels)

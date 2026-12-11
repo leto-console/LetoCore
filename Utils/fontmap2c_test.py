@@ -13,6 +13,7 @@ fontmap2c_test.py — тесты конвертера fontmap2c.py.
 """
 
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -31,6 +32,12 @@ except ImportError:
     HAVE_FONTTOOLS = False
 
 try:
+    import fontmap_ttf
+    have_ttf = True
+except ImportError:
+    have_ttf = False
+
+try:
     from PIL import Image, ImageDraw, ImageFont
     HAVE_PIL = True
 except ImportError:
@@ -43,19 +50,28 @@ FONTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 PROBLEM_PAIRS = {'rus': ('ДЦ', 'ЦЫ', 'дф'), 'ascii': ('%@', '~%')}
 
 
-def shipped_maps():
-    """(гарнитура, набор, путь к скоммиченному BMP) для всех шести карт."""
-    return [(family, kind,
-             os.path.join(FONTS_DIR, family, 'sources', '%s_%s.bmp' % (family, kind)))
-            for family in ('base_6x6', 'mono_6x6', 'mono_7x7')
-            for kind in ('ascii', 'rus')]
-
-
 def read_map_cells(path, skip_empty, output_name):
     """Ячейки реальной карты: без --skip-empty все, с ним — только непустые."""
     args = [path, output_name, '--quiet'] + (['--skip-empty'] if skip_empty else [])
     res = run_pipeline(build_arg_parser().parse_args(args))
     return res['kept'] if skip_empty else res['cells']
+
+
+def shipped_family(family):
+    """(cells, codepoints) одной гарнитуры: ascii-карта + непустые rus-ячейки."""
+    ascii_path = os.path.join(FONTS_DIR, family, 'sources', family + '_ascii.bmp')
+    rus_path = os.path.join(FONTS_DIR, family, 'sources', family + '_rus.bmp')
+    ascii_cells = read_map_cells(ascii_path, False, 'tmp_ascii')
+    rus_cells = read_map_cells(rus_path, True, 'tmp_rus')
+    return (ascii_cells + rus_cells,
+            list(fontmap_ttf.ASCII_CODEPOINTS) + list(fontmap_ttf.RUS_CODEPOINTS))
+
+
+def payload_bytes(path):
+    """Байты битмапов .cpp: всё после приватных массивов, hex-значения."""
+    with open(path, encoding='utf-8') as fh:
+        text = fh.read()
+    return re.findall(r'0x[0-9a-fA-F]{2}', text[text.index('// Приватные битмапы'):])
 
 
 def pair_gap_px(ttf_path, left, right, size):
@@ -493,11 +509,6 @@ def run_tests():
          [l for l in c_text.splitlines() if l.startswith('#include')])
 
     # 9) обмен с TTF: BMP -> TTF -> лист -> та же маска глифов
-    try:
-        import fontmap_ttf
-        have_ttf = True
-    except ImportError:
-        have_ttf = False
     if have_ttf:
         src = p('map_ttf.bmp')
         write_test_bmp(src, make_font_map(4, 4, 8, 1, 1,
@@ -524,15 +535,14 @@ def run_tests():
     else:
         sys.stdout.write('[skip] fontTools не установлен — обмен с TTF не проверен\n')
 
-    # 9a) реальные карты: advance TTF = (ширина ячейки + tracking) * units_per_pixel
+    # 9a) один TTF на гарнитуру: 162 глифа, advance = (ширина ячейки + tracking)
     if have_ttf and HAVE_FONTTOOLS:
         upx = fontmap_ttf.UNITS_PER_PIXEL
         bad_adv, fixed_pitch, seen = [], {}, {}
-        for family, kind, path in shipped_maps():
-            cells = read_map_cells(path, kind == 'rus', p('out_adv_%s_%s' % (family, kind)))
-            codepoints = fontmap_ttf.guess_codepoints(len(cells))
+        for family in ('base_6x6', 'mono_6x6', 'mono_7x7'):
+            cells, codepoints = shipped_family(family)
             for tracking in (1, 0):
-                ttf_path = p('adv_%s_%s_%d.ttf' % (family, kind, tracking))
+                ttf_path = p('adv_%s_%d.ttf' % (family, tracking))
                 fontmap_ttf.build_ttf(cells, codepoints, ttf_path, tracking_px=tracking)
                 font = TTFont(ttf_path)
                 hmtx = font['hmtx']
@@ -540,40 +550,33 @@ def run_tests():
                     want = (cell.width + tracking) * upx
                     got = hmtx['u%04X' % cp][0]
                     if got != want:
-                        bad_adv.append((family, kind, chr(cp), got, want))
+                        bad_adv.append((family, chr(cp), got, want))
                 if tracking == 1:
-                    fixed_pitch[(family, kind)] = font['post'].isFixedPitch
-                    seen[(family, kind)] = len(cells)
+                    fixed_pitch[family] = font['post'].isFixedPitch
+                    seen[family] = len(cells)
                 font.close()
         t.ok('ttf: advance каждого глифа = (ширина ячейки + tracking) * upx '
-             '(все шесть карт, tracking=1 и 0)', bad_adv == [], bad_adv[:4])
-        t.ok('ttf: реальные карты дают 96/66 глифов (русские — с --skip-empty)',
-             seen == {(f, k): (96 if k == 'ascii' else 66)
-                      for f in ('base_6x6', 'mono_6x6', 'mono_7x7')
-                      for k in ('ascii', 'rus')}, seen)
+             '(три гарнитуры, ascii+rus в одном TTF)', bad_adv == [], bad_adv[:4])
+        t.ok('ttf: одна гарнитура даёт 162 глифа (96 ascii + 66 rus)',
+             seen == {'base_6x6': 162, 'mono_6x6': 162, 'mono_7x7': 162}, seen)
 
-        # 9b) isFixedPitch: только у карт с одинаковой шириной ячеек
+        # 9b) isFixedPitch: только у гарнитур с одинаковой шириной ячеек
         t.ok('ttf: mono_6x6 и mono_7x7 помечены моноширинными (post.isFixedPitch=1)',
-             all(fixed_pitch[(f, k)] == 1 for f in ('mono_6x6', 'mono_7x7')
-                 for k in ('ascii', 'rus')), fixed_pitch)
+             all(fixed_pitch[f] == 1 for f in ('mono_6x6', 'mono_7x7')), fixed_pitch)
         t.ok('ttf: base_6x6 (ячейки 1..6 px) помечен пропорциональным (isFixedPitch=0)',
-             all(fixed_pitch[('base_6x6', k)] == 0 for k in ('ascii', 'rus')),
-             fixed_pitch)
+             fixed_pitch['base_6x6'] == 0, fixed_pitch)
     else:
         sys.stdout.write('[skip] fontTools не установлен — advance/isFixedPitch не проверены\n')
 
-    # 9c) глифы, нарисованные вплотную к границе ячейки, не касаются при tracking=1
+    # 9c) русские и ascii глифы в одном TTF: зазоры при tracking=1
     if have_ttf and HAVE_FONTTOOLS and HAVE_PIL:
-        touched_without = []      # пары, которые НЕ слиплись при tracking=0 (ожидаем слипание)
-        stuck_with = []           # пары, которые слиплись при tracking=1 (ожидаем зазор)
-        problem_stuck = []
-        for family, kind, path in shipped_maps():
-            cells = read_map_cells(path, kind == 'rus', p('out_gap_%s_%s' % (family, kind)))
-            codepoints = fontmap_ttf.guess_codepoints(len(cells))
+        touched_without, stuck_with, problem_stuck = [], [], []
+        for family in ('base_6x6', 'mono_6x6', 'mono_7x7'):
+            cells, codepoints = shipped_family(family)
             size = cells[0].height
             fonts = {}
             for tracking in (0, 1):
-                ttf_path = p('gap_%s_%s_%d.ttf' % (family, kind, tracking))
+                ttf_path = p('gap_%s_%d.ttf' % (family, tracking))
                 fontmap_ttf.build_ttf(cells, codepoints, ttf_path, tracking_px=tracking)
                 fonts[tracking] = ttf_path
             flush_right, flush_left, inked = [], [], set()
@@ -593,87 +596,107 @@ def run_tests():
                     gap0 = pair_gap_px(fonts[0], left, right, size)
                     gap1 = pair_gap_px(fonts[1], left, right, size)
                     if gap0 != 0:
-                        touched_without.append((family, kind, left + right, gap0))
+                        touched_without.append((family, left + right, gap0))
                     if gap1 is None or gap1 < 1:
-                        stuck_with.append((family, kind, left + right, gap1))
-            for pair in PROBLEM_PAIRS[kind]:
-                if pair[0] in inked and pair[1] in inked:
-                    gap1 = pair_gap_px(fonts[1], pair[0], pair[1], size)
-                    if gap1 is None or gap1 < 1:
-                        problem_stuck.append((family, kind, pair, gap1))
+                        stuck_with.append((family, left + right, gap1))
+            for kind, pairs in PROBLEM_PAIRS.items():
+                for pair in pairs:
+                    if pair[0] in inked and pair[1] in inked:
+                        gap1 = pair_gap_px(fonts[1], pair[0], pair[1], size)
+                        if gap1 is None or gap1 < 1:
+                            problem_stuck.append((family, pair, gap1))
         t.ok('ttf: при tracking=0 глифы у границы ячейки слипаются '
              '(пара «правый край + левый край»)', touched_without == [],
              touched_without[:4])
         t.ok('ttf: при tracking=1 между чернилами соседей минимум 1 пустой столбец '
-             '(все такие пары шести карт)', stuck_with == [], stuck_with[:4])
+             '(ascii+rus одного TTF, три гарнитуры)', stuck_with == [], stuck_with[:4])
         t.ok('ttf: проблемные пары %s не касаются при tracking=1' % (PROBLEM_PAIRS,),
              problem_stuck == [], problem_stuck[:4])
     else:
         sys.stdout.write('[skip] нужны fontTools и Pillow — зазоры между глифами '
                          'не проверены\n')
 
-    # 9d) round-trip шести реальных карт: BMP -> TTF(tracking) -> лист -> те же маски
+    # 9d) round-trip: TTF -> два листа -> .h/.cpp; у mono битмапы совпадают побайтово
     if have_ttf and HAVE_PIL and HAVE_FONTTOOLS:
-        mismatch, counts, sheet_ids = [], {}, []
-        for family, kind, path in shipped_maps():
-            cells = read_map_cells(path, kind == 'rus', p('out_rt_%s_%s' % (family, kind)))
-            codepoints = fontmap_ttf.guess_codepoints(len(cells))
+        payload_bad, mask_bad, widths = [], [], {}
+        for family in ('base_6x6', 'mono_6x6', 'mono_7x7'):
+            cells, codepoints = shipped_family(family)
             width = max(c.width for c in cells)
             height = cells[0].height
-            sheets = {}
-            for tracking in (1, 0):
-                ttf_path = p('rt_%s_%s_%d.ttf' % (family, kind, tracking))
-                sheet = p('rt_%s_%s_%d.bmp' % (family, kind, tracking))
-                fontmap_ttf.build_ttf(cells, codepoints, ttf_path, tracking_px=tracking)
-                fontmap_ttf.build_sheet(ttf_path, codepoints, width, height, sheet)
-                sheets[tracking] = load_font_bitmap(sheet)[2]
-            rows = sheets[1]
-            stroke = tuple(fontmap_ttf.STROKE_RGB)
-            for index, (cell, cp) in enumerate(zip(cells, codepoints)):
-                row, col = divmod(index, 16)
-                x0, y0 = 1 + col * (width + 1), 1 + row * (height + 1)
-                got = [[rows[y0 + y][x0 + x] == stroke for x in range(cell.width)]
-                       for y in range(height)]
-                if got != fontmap_ttf.cell_rows(cell):
-                    mismatch.append((family, kind, chr(cp)))
-            counts[(family, kind)] = len(cells)
-            sheet_ids.append(sheets[0] == sheets[1])
-        t.ok('ttf: round-trip BMP -> TTF(tracking) -> лист сохраняет маски '
-             'всех шести карт побитово', mismatch == [], mismatch[:4])
-        t.ok('ttf: round-trip покрыл 96/66 глифов каждой карты',
-             counts == {(f, k): (96 if k == 'ascii' else 66)
-                        for f in ('base_6x6', 'mono_6x6', 'mono_7x7')
-                        for k in ('ascii', 'rus')}, counts)
-        t.ok('ttf: tracking не влияет на round-trip (лист при tracking=0 и 1 совпал)',
-             all(sheet_ids), sheet_ids)
+            ttf_path = p('rt_%s.ttf' % family)
+            fontmap_ttf.build_ttf(cells, codepoints, ttf_path, tracking_px=1)
+            for kind, cps, want_cells, solid in (
+                    ('ascii', codepoints[:96], cells[:96], False),
+                    ('rus', codepoints[96:], cells[96:], True)):
+                sheet = p('rt_%s_%s.bmp' % (family, kind))
+                out = p('rt_%s_%s' % (family, kind))
+                fontmap_ttf.build_sheet(ttf_path, cps, width, height, sheet,
+                                        solid_tail=solid)
+                args = [sheet, out, '--quiet'] + (['--skip-empty'] if solid else [])
+                res = run_pipeline(build_arg_parser().parse_args(args))
+                got_cells = res['kept']
+                if len(got_cells) != len(want_cells):
+                    mask_bad.append((family, kind, 'count', len(got_cells)))
+                    continue
+                for cell, want in zip(got_cells, want_cells):
+                    rows = fontmap_ttf.cell_rows(cell)
+                    mask = [[rows[y][x] for x in range(min(cell.width, want.width))]
+                            for y in range(height)]
+                    want_rows = fontmap_ttf.cell_rows(want)
+                    if mask != [[want_rows[y][x] for x in range(min(cell.width, want.width))]
+                                for y in range(height)]:
+                        mask_bad.append((family, kind, 'mask'))
+                        break
+                widths[(family, kind)] = {c.width for c in got_cells}
+                write_outputs(res)
+                if family != 'base_6x6':      # у пропорциональной ячейки выравниваются
+                    shipped_cpp = os.path.join(FONTS_DIR, family, 'sources',
+                                               '%s_%s.cpp' % (family, kind))
+                    if payload_bytes(out + '.cpp') != payload_bytes(shipped_cpp):
+                        payload_bad.append((family, kind))
+        t.ok('ttf: TTF -> листы -> .cpp сохраняет маски всех гарнитур', mask_bad == [],
+             mask_bad[:4])
+        t.ok('ttf: mono_6x6 и mono_7x7 воспроизводятся побайтово как в репозитории',
+             payload_bad == [], payload_bad)
+        t.ok('ttf: у base_6x6 лист даёт универсальные ячейки шириной max',
+             all(widths[('base_6x6', k)] == {6} for k in ('ascii', 'rus')), widths)
     else:
         sys.stdout.write('[skip] нужны fontTools и Pillow — round-trip карт '
                          'не проверен\n')
 
-    # 9e) CLI: --tracking (default 1, 0 работает, без --to-ttf и <0 — ошибка)
+    # 9e) CLI: две карты -> один TTF, TTF -> две пары .h/.cpp, --codepoints удалён
     if have_ttf:
-        cli_path = os.path.join(FONTS_DIR, 'mono_7x7', 'sources', 'mono_7x7_rus.bmp')
-        rc_default = main([cli_path, p('cli'), '--to-ttf', p('cli_def.ttf'),
-                           '--skip-empty', '--quiet'])
-        rc_zero = main([cli_path, p('cli'), '--to-ttf', p('cli_zero.ttf'),
-                        '--skip-empty', '--quiet', '--tracking', '0'])
-        if rc_default == 0 and rc_zero == 0 and HAVE_FONTTOOLS:
-            adv_def = TTFont(p('cli_def.ttf'))['hmtx']['u0414'][0]
-            adv_zero = TTFont(p('cli_zero.ttf'))['hmtx']['u0414'][0]
+        ascii_path = os.path.join(FONTS_DIR, 'mono_7x7', 'sources', 'mono_7x7_ascii.bmp')
+        rus_path = os.path.join(FONTS_DIR, 'mono_7x7', 'sources', 'mono_7x7_rus.bmp')
+        rc = main([ascii_path, rus_path, '--to-ttf', p('cli.ttf'), '--quiet'])
+        rc_zero = main([ascii_path, rus_path, '--to-ttf', p('cli0.ttf'),
+                        '--quiet', '--tracking', '0'])
+        if rc == 0 and rc_zero == 0 and HAVE_FONTTOOLS:
+            adv_def = TTFont(p('cli.ttf'))['hmtx']['u0414'][0]
+            adv_zero = TTFont(p('cli0.ttf'))['hmtx']['u0414'][0]
             t.ok('--tracking: по умолчанию 1 px, --tracking 0 даёт advance ячейки',
                  (adv_def, adv_zero) == (8 * 64, 7 * 64), (adv_def, adv_zero))
         else:
-            t.ok('--tracking: CLI отработал без ошибок', False,
-                 (rc_default, rc_zero))
+            t.ok('--to-ttf: CLI принял две карты', False, (rc, rc_zero))
+        rc_back = main([p('cli_back'), '--from-ttf', p('cli.ttf'), '--cell', '7x7',
+                        '--quiet'])
+        produced = [p('cli_back_%s.cpp' % k) for k in ('ascii', 'rus')]
+        t.ok('--from-ttf: пишет две пары .h/.cpp (<name>_ascii и <name>_rus)',
+             rc_back == 0 and all(os.path.exists(f) for f in produced), produced)
         for argv, why in ((['x.bmp', 'x', '--tracking', '1'],
                            '--tracking без --to-ttf'),
                           (['x.bmp', 'x', '--to-ttf', 'x.ttf', '--tracking', '-1'],
-                           '--tracking < 0')):
+                           '--tracking < 0'),
+                          (['x.bmp', 'x', '--to-ttf', 'x.ttf', '--codepoints', '32-127'],
+                           '--codepoints удалён')):
             try:
                 main(argv)
-                t.ok('--tracking: ap.error, если %s' % why, False)
+                t.ok('CLI: ap.error, если %s' % why, False)
             except SystemExit as exc:
-                t.ok('--tracking: ap.error, если %s' % why, exc.code == 2, exc.code)
+                t.ok('CLI: ap.error, если %s' % why, exc.code == 2, exc.code)
+        # --to-ttf без второй карты — понятная ошибка, а не трейсбек
+        t.ok('--to-ttf: без второй карты возвращает код 1 и объяснение',
+             main([ascii_path, '--to-ttf', p('bad.ttf'), '--quiet']) == 1)
 
     sys.stdout.write('\n%s\n' % ('TESTS: ALL PASSED' if t.failed == 0
                                  else 'TESTS: %d FAILED' % t.failed))

@@ -591,7 +591,8 @@ def skip_note(st, skipped):
     return ', '.join(parts) if parts else str(skipped)
 
 
-def banner_lines(src_path, info, cells, vlines, hlines, ink_bit=INK_BIT_LOW):
+def banner_lines(src_path, info, cells, vlines, hlines, ink_bit=INK_BIT_LOW,
+                 source_label=None):
     xs = sorted({c.width for c in cells})
     ys = sorted({c.height for c in cells})
     rows = max((c.row for c in cells), default=-1) + 1
@@ -601,9 +602,9 @@ def banner_lines(src_path, info, cells, vlines, hlines, ink_bit=INK_BIT_LOW):
     st = skip_stats(cells)
     total = sum(len(c.bits) for c in kept)
     head = ['Сгенерировано fontmap2c.py — НЕ РЕДАКТИРОВАТЬ ВРУЧНУЮ.',
-            'Источник: %s (%dx%d px, %d bpp, %s, %s)' % (
+            'Источник: %s' % (source_label or '%s (%dx%d px, %d bpp, %s, %s)' % (
                 src_path, info['width'], info['height'], info['bpp'], info['comp'],
-                'top-down' if info['top_down'] else 'bottom-up'),
+                'top-down' if info['top_down'] else 'bottom-up')),
             'Сетка: %d горизонтальных линий x %d вертикальных -> %d строк x %d столбцов'
             % (len(hlines), len(vlines), rows, cols),
             'Внутренние размеры ячеек: width=%s px, height=%s px' % (xs, ys)]
@@ -846,7 +847,8 @@ def run_pipeline(opts):
                           fallback='fontmap')
     header_base = base + '.h'
     names = Names(base, rows_n, cols_n)
-    banner = banner_lines(opts.image, info, cells, vlines, hlines, ink_bit)
+    banner = banner_lines(opts.image, info, cells, vlines, hlines, ink_bit,
+                          source_label=getattr(opts, 'source_label', None))
     header_text = gen_header(names, banner, len(kept), skipped, skip_note(st, n_skipped))
     source_text = gen_source(names, header_base, banner, cells, ink_bit)
     return {
@@ -892,14 +894,15 @@ def build_arg_parser():
                '  python3 fontmap2c.py font.bmp ru_font --skip-empty --keep-solid\n'
                '  # прежняя полярность байтов (1 = чёрный пиксель, 0 = белый):\n'
                '  python3 fontmap2c.py font.bmp ru_font --bit-polarity high\n'
-               '  # обмен с редактором шрифтов: карта -> TTF и обратно\n'
-               '  python3 fontmap2c.py font.bmp x --to-ttf font.ttf\n'
-               '  python3 fontmap2c.py font.bmp x --to-ttf font.ttf --tracking 0\n'
-               '  python3 fontmap2c.py x out --from-ttf font.ttf --cell 7x7\n')
+               '  # обмен с редактором шрифтов: две карты -> один TTF и обратно\n'
+               '  python3 fontmap2c.py mono_7x7_ascii.bmp mono_7x7_rus.bmp --to-ttf mono_7x7.ttf\n'
+               '  python3 fontmap2c.py mono_7x7_ascii.bmp mono_7x7_rus.bmp --to-ttf mono_7x7.ttf --tracking 0\n'
+               '  python3 fontmap2c.py x out --from-ttf mono_7x7.ttf --cell 7x7\n')
     ap.add_argument('image', nargs='?', help='входной несжатый BMP (.bmp) с картой глифов')
     ap.add_argument('output_name', nargs='?',
                     help='имя output_name.h / output_name.cpp (можно с путём, '
-                         'например build/font)')
+                         'например build/font). С --to-ttf это ВТОРАЯ карта '
+                         '(русская таблица), выход задаётся --to-ttf')
     ap.add_argument('--min-line-run', type=int, default=5, metavar='N',
                     help='минимальная длина непрерывного отрезка рамки для линии '
                          '(default: 5)')
@@ -934,18 +937,17 @@ def build_arg_parser():
                          '1 = чёрный, 0 = белый (пустая ячейка = 0x00) — как ожидает '
                          'потребитель вида «GetPixel() == true -> рисовать пиксель»')
     ap.add_argument('--to-ttf', metavar='OUT.ttf',
-                    help='не писать .h/.cpp, а сохранить карту в TTF (для редактора '
-                         'шрифтов и проверки текста). Соответствие ячейка->код '
-                         'задаётся --codepoints, иначе подставляется известное для '
-                         '96 (ascii 32..127) и 66 (русская таблица IFont) ячеек')
+                    help='сохранить весь шрифт в один TTF (для редактора шрифтов и '
+                         'проверки текста). Нужны ДВЕ карты по порядку: '
+                         '<ascii.bmp> <rus.bmp>; первый аргумент — ASCII (96 ячеек), '
+                         'второй — русская таблица IFont (66 глифов, залитый хвост '
+                         'отсекается автоматически)')
     ap.add_argument('--from-ttf', metavar='IN.ttf',
-                    help='не читать BMP, а растеризовать TTF в лист IN.ttf -> .bmp '
-                         '(нужен --cell WxH); дальше лист идёт обычным путём в .h/.cpp')
+                    help='не читать BMP, а растеризовать TTF в ДВА листа '
+                         '<output_name>_ascii и <output_name>_rus (нужен --cell WxH); '
+                         'дальше листы идут обычным путём в .h/.cpp')
     ap.add_argument('--cell', metavar='WxH',
                     help='размер ячейки для --from-ttf, например 7x7')
-    ap.add_argument('--codepoints', metavar='SPEC',
-                    help='коды символов для --to-ttf: 32-127, 0x410-0x43f, или '
-                         'список через запятую')
     ap.add_argument('--tracking', type=int, default=None, metavar='N',
                     help='сколько пустых пикселей добавлять к advance каждого глифа '
                          'в TTF (default: 1). 0 — побитово совпадать с раскладкой на '
@@ -996,54 +998,79 @@ def summarize(opts, res, written):
             sys.stdout.write('     skipped: %s\n' % '; '.join(res['skipped']))
 
 
+def _read_map(path, opts, skip_empty=False):
+    """Прочитать карту отдельными опциями, не трогая opts вызывающего."""
+    sub = argparse.Namespace(**vars(opts))
+    sub.image = path
+    sub.output_name = path
+    sub.skip_empty = skip_empty
+    sub.keep_solid = False
+    sub.solid_coverage = 1.0
+    return run_pipeline(sub)
+
+
 def run_ttf_mode(opts):
-    """--to-ttf (BMP -> TTF) и --from-ttf (TTF -> BMP -> обычный путь в .h/.cpp)."""
+    """
+    --to-ttf:  две карты (ascii, rus) -> один TTF со всей таблицей шрифта.
+    --from-ttf: один TTF -> два листа (ascii, rus) -> .h/.cpp на каждый.
+    """
     import fontmap_ttf as ttf
 
     if opts.to_ttf and opts.from_ttf:
         raise FontmapError('--to-ttf и --from-ttf взаимоисключающие')
 
     if opts.to_ttf:
-        if not opts.image:
-            raise FontmapError('--to-ttf требует входную .bmp карту')
-        res = run_pipeline(opts)
-        cells = res['kept']
-        if opts.codepoints:
-            codepoints = ttf.parse_codepoints(opts.codepoints)
-        else:
-            codepoints = ttf.guess_codepoints(len(cells))
-            if codepoints is None:
-                raise FontmapError('ячеек %d — правило соответствия неизвестно, '
-                                   'задай --codepoints' % len(cells))
-        widths = [c.width for c in cells]
+        if not opts.image or not opts.output_name:
+            raise FontmapError('--to-ttf требует две карты по порядку: '
+                               '<ascii.bmp> <rus.bmp>')
+        ascii_res = _read_map(opts.image, opts)
+        rus_res = _read_map(opts.output_name, opts, skip_empty=True)
+        if len(ascii_res['cells']) != ttf.ASCII_CELLS:
+            raise FontmapError('%s: ожидалось %d ячеек ASCII, найдено %d'
+                               % (opts.image, ttf.ASCII_CELLS, len(ascii_res['cells'])))
+        if len(rus_res['kept']) != ttf.RUS_CELLS:
+            raise FontmapError('%s: ожидалось %d глифов русской таблицы (после '
+                               'отсечения залитых), найдено %d'
+                               % (opts.output_name, ttf.RUS_CELLS, len(rus_res['kept'])))
+        cells = ascii_res['kept'] + rus_res['kept']
+        codepoints = ttf.ASCII_CODEPOINTS + ttf.RUS_CODEPOINTS
         tracking = 1 if opts.tracking is None else opts.tracking
         ttf.build_ttf(cells, codepoints, opts.to_ttf, tracking_px=tracking)
         if not opts.quiet:
-            sys.stdout.write('[ok] %s: %d глифов %dx%d px, advance=%d..%d px '
-                             '(tracking=%d) -> %s\n'
-                             % (opts.image, len(cells), min(widths), cells[0].height,
-                                min(widths) + tracking, max(widths) + tracking,
-                                tracking, opts.to_ttf))
+            sys.stdout.write('[ok] %s + %s: %d глифов (%d ascii + %d rus) -> %s '
+                             '(tracking=%d)\n'
+                             % (opts.image, opts.output_name, len(cells),
+                                len(ascii_res['kept']), len(rus_res['kept']),
+                                opts.to_ttf, tracking))
         return 0
 
     if not opts.output_name:
-        raise FontmapError('--from-ttf требует output_name для .h/.cpp')
+        if not opts.image:
+            raise FontmapError('--from-ttf требует output_name для .h/.cpp')
+        opts.output_name = opts.image
+        opts.image = None
     width, height = (int(v) for v in opts.cell.lower().split('x'))
-    if opts.codepoints:
-        codepoints = ttf.parse_codepoints(opts.codepoints)
-    else:
-        codepoints = list(range(32, 128))
+    written = []
     with tempfile.TemporaryDirectory() as tmp:
-        sheet = os.path.join(tmp, 'sheet.bmp')
-        ttf.build_sheet(opts.from_ttf, codepoints, width, height, sheet,
-                        threshold=opts.threshold)
-        opts.image = sheet
-        res = run_pipeline(opts)
-        written = [os.path.relpath(p) for p in write_outputs(res)]
+        for kind, codepoints in (('ascii', ttf.ASCII_CODEPOINTS),
+                                 ('rus', ttf.RUS_CODEPOINTS)):
+            sheet = os.path.join(tmp, 'sheet_%s.bmp' % kind)
+            ttf.build_sheet(opts.from_ttf, codepoints, width, height, sheet,
+                            threshold=opts.threshold,
+                            solid_tail=(kind == 'rus'))
+            sub = argparse.Namespace(**vars(opts))
+            sub.image = sheet
+            sub.output_name = '%s_%s' % (opts.output_name, kind)
+            sub.source_label = ('%s, лист %s (растеризация TTF, ячейка %dx%d px)'
+                                % (opts.from_ttf, kind, width, height))
+            sub.skip_empty = (kind == 'rus')
+            sub.keep_solid = False
+            sub.solid_coverage = 1.0
+            res = run_pipeline(sub)
+            written.extend(os.path.relpath(p) for p in write_outputs(res))
     if not opts.quiet:
-        sys.stdout.write('[ok] %s: %d глифов %dx%d px -> %s\n'
-                         % (opts.from_ttf, len(res['kept']), width, height,
-                            ', '.join(written)))
+        sys.stdout.write('[ok] %s: 2 листа %dx%d px -> %s\n'
+                         % (opts.from_ttf, width, height, ', '.join(written)))
     return 0
 
 
@@ -1054,8 +1081,6 @@ def main(argv=None):
         ap.error('--from-ttf требует --cell WxH')
     if opts.cell and not opts.from_ttf:
         ap.error('--cell работает только вместе с --from-ttf')
-    if opts.codepoints and not (opts.to_ttf or opts.from_ttf):
-        ap.error('--codepoints работает только вместе с --to-ttf/--from-ttf')
     if opts.tracking is not None and not opts.to_ttf:
         ap.error('--tracking работает только вместе с --to-ttf')
     if opts.tracking is not None and opts.tracking < 0:
