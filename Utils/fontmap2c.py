@@ -894,6 +894,7 @@ def build_arg_parser():
                '  python3 fontmap2c.py font.bmp ru_font --bit-polarity high\n'
                '  # обмен с редактором шрифтов: карта -> TTF и обратно\n'
                '  python3 fontmap2c.py font.bmp x --to-ttf font.ttf\n'
+               '  python3 fontmap2c.py font.bmp x --to-ttf font.ttf --tracking 0\n'
                '  python3 fontmap2c.py x out --from-ttf font.ttf --cell 7x7\n')
     ap.add_argument('image', nargs='?', help='входной несжатый BMP (.bmp) с картой глифов')
     ap.add_argument('output_name', nargs='?',
@@ -945,6 +946,11 @@ def build_arg_parser():
     ap.add_argument('--codepoints', metavar='SPEC',
                     help='коды символов для --to-ttf: 32-127, 0x410-0x43f, или '
                          'список через запятую')
+    ap.add_argument('--tracking', type=int, default=None, metavar='N',
+                    help='сколько пустых пикселей добавлять к advance каждого глифа '
+                         'в TTF (default: 1). 0 — побитово совпадать с раскладкой на '
+                         'устройстве, 1 — чтобы глифы не касались на компьютере; '
+                         'работает только с --to-ttf')
     ap.add_argument('--threshold', type=float, default=0.5, metavar='F',
                     help='порог покрытия при растеризации TTF (default: 0.5)')
     ap.add_argument('--preview', action='store_true',
@@ -1010,12 +1016,14 @@ def run_ttf_mode(opts):
                 raise FontmapError('ячеек %d — правило соответствия неизвестно, '
                                    'задай --codepoints' % len(cells))
         widths = [c.width for c in cells]
-        advance = max(widths)
-        ttf.build_ttf(cells, codepoints, opts.to_ttf, fixed_advance=advance)
+        tracking = 1 if opts.tracking is None else opts.tracking
+        ttf.build_ttf(cells, codepoints, opts.to_ttf, tracking_px=tracking)
         if not opts.quiet:
-            sys.stdout.write('[ok] %s: %d глифов %dx%d px, advance=%d px -> %s\n'
+            sys.stdout.write('[ok] %s: %d глифов %dx%d px, advance=%d..%d px '
+                             '(tracking=%d) -> %s\n'
                              % (opts.image, len(cells), min(widths), cells[0].height,
-                                advance, opts.to_ttf))
+                                min(widths) + tracking, max(widths) + tracking,
+                                tracking, opts.to_ttf))
         return 0
 
     if not opts.output_name:
@@ -1048,6 +1056,10 @@ def main(argv=None):
         ap.error('--cell работает только вместе с --from-ttf')
     if opts.codepoints and not (opts.to_ttf or opts.from_ttf):
         ap.error('--codepoints работает только вместе с --to-ttf/--from-ttf')
+    if opts.tracking is not None and not opts.to_ttf:
+        ap.error('--tracking работает только вместе с --to-ttf')
+    if opts.tracking is not None and opts.tracking < 0:
+        ap.error('--tracking должен быть >= 0')
     if not 0.0 < opts.solid_coverage <= 1.0:
         ap.error('--solid-coverage должен быть в интервале (0, 1]')
     if not opts.skip_empty and (opts.keep_solid or opts.solid_coverage != 1.0):

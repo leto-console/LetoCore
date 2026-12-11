@@ -7,7 +7,8 @@ fontmap_ttf.py — обмен карт шрифтов LetoCore с TTF.
 
   BMP -> TTF   каждая горизонтальная полоса штриха становится прямоугольником
                `glyf`; UPEM = height * units_per_pixel, lsb = xMin (иначе
-               FreeType и Pillow сдвигают глиф на пиксель влево).
+               FreeType и Pillow сдвигают глиф на пиксель влево); advance
+               каждого глифа — его собственная ширина ячейки плюс tracking_px.
   TTF -> BMP   растеризация с запасом units_per_pixel и усреднение площади до
                одной ячейки; результат — обычный лист, который дальше идёт
                немодифицированным путём fontmap2c.py.
@@ -19,6 +20,10 @@ fontmap_ttf.py — обмен карт шрифтов LetoCore с TTF.
 
 Соответствия «ячейка -> код символа» в артефактах нет: оно задаётся аргументом
 --codepoints, а для штатных количеств ячеек подставляется известное правило.
+
+tracking_px нужен потому, что часть глифов нарисована вплотную к границе ячейки
+и при нулевом трекинге на ПК касается соседа. На обратную растеризацию это не
+влияет: build_sheet ставит глиф в ячейку по её ширине, а не по advance.
 """
 
 import struct
@@ -87,11 +92,14 @@ def rows_to_contours(rows, width, height, k):
 
 
 def build_ttf(cells, codepoints, out_path, family='LetoPixel',
-              units_per_pixel=UNITS_PER_PIXEL, fixed_advance=None):
+              units_per_pixel=UNITS_PER_PIXEL, tracking_px=1):
     """
-    Cells -> TTF. fixed_advance: ширина гарнитуры в пикселях. Движок двигает
-    курсор на одну константную ширину (DrawText: point.x += font_width), поэтому
-    по умолчанию advance фиксирован — иначе превью будет шире реальной отрисовки.
+    Cells -> TTF: advance каждого глифа = (ширина его ячейки + tracking_px) * upx.
+    Движок двигает курсор на ширину КАЖДОГО глифа (DrawString: point.x += width),
+    поэтому пропорциональная карта остаётся пропорциональной. tracking_px
+    существует, потому что часть глифов нарисована вплотную к границе ячейки и
+    при нулевом трекинге на ПК касается соседа; обратная растеризация от него не
+    зависит — build_sheet ставит глиф в ячейку по её ширине, а не по advance.
     """
     try:
         from fontTools.fontBuilder import FontBuilder
@@ -104,6 +112,8 @@ def build_ttf(cells, codepoints, out_path, family='LetoPixel',
     if len(cells) != len(codepoints):
         raise ValueError('ячеек %d, а кодов символов %d — задай --codepoints'
                          % (len(cells), len(codepoints)))
+    if tracking_px < 0:
+        raise ValueError('tracking_px не может быть отрицательным: %d' % tracking_px)
 
     heights = {c.height for c in cells}
     if len(heights) != 1:
@@ -128,7 +138,7 @@ def build_ttf(cells, codepoints, out_path, family='LetoPixel',
             pen.closePath()
         name = 'u%04X' % cp
         glyphs[name] = pen.glyph()
-        advance = (fixed_advance if fixed_advance is not None else cell.width) * units_per_pixel
+        advance = (cell.width + tracking_px) * units_per_pixel
         x_min = min(p[0] for c in contours for p in c) if contours else 0
         metrics[name] = (advance, x_min)
 
@@ -140,7 +150,7 @@ def build_ttf(cells, codepoints, out_path, family='LetoPixel',
                        'psName': family})
     fb.setupOS2(sTypoAscender=upem, sTypoDescender=0,
                 usWinAscent=upem, usWinDescent=0)
-    fb.setupPost(isFixedPitch=fixed_advance is not None)
+    fb.setupPost(isFixedPitch=len({c.width for c in cells}) == 1)
     fb.save(out_path)
     return out_path
 
