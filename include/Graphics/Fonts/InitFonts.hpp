@@ -8,6 +8,7 @@
 
 #include <Graphics/Fonts/base_6x6/base_6x6_font.hpp>
 #include <Graphics/Fonts/mono_6x6/mono_6x6_font.hpp>
+#include <Graphics/Fonts/mono_7x7/mono_7x7_font.hpp>
 
 /**
  * @brief Инициализация системных шрифтов
@@ -17,4 +18,6 @@ inline void InitFonts()
 {
     Base_6x6_Font.Init();
     Mono_6x6_Font.Init();
+
+    Mono_7x7_Font.Init();
 }
