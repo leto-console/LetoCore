@@ -62,7 +62,7 @@ static const uint8_t __glyph_mono_7x7_rus_01__[] = {
 
 /* glyph [row=0 col=2] 7x7 px, pages=1, 7 bytes */
 static const uint8_t __glyph_mono_7x7_rus_02__[] = {
-	0x80, 0xFF, 0xC5, 0xC5, 0xC5, 0xFA, 0x80,
+	0x80, 0xFF, 0xC5, 0xC5, 0xC5, 0xBA, 0x80,
 };
 
 /* glyph [row=0 col=3] 7x7 px, pages=1, 7 bytes */
@@ -232,7 +232,7 @@ static const uint8_t __glyph_mono_7x7_rus_23__[] = {
 
 /* glyph [row=2 col=4] 7x7 px, pages=1, 7 bytes */
 static const uint8_t __glyph_mono_7x7_rus_24__[] = {
-	0xE0, 0xB8, 0xA4, 0xA2, 0xA4, 0xB8, 0xE0,
+	0xE0, 0xA0, 0xB8, 0xA4, 0xB8, 0xA0, 0xE0,
 };
 
 /* glyph [row=2 col=5] 7x7 px, pages=1, 7 bytes */

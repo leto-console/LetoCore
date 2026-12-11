@@ -162,7 +162,7 @@ public:
 
 	void Draw(IScreen& screen) override
     {
-        screen.ClearScreen();
+        screen.FillScreen(BlackColor);
 
         if (GetCurrentScene()) 
             GetCurrentScene()->MainDraw(screen);

@@ -32,7 +32,6 @@ struct IScreen : public LetoHandleImpl<IScreen, LetoScreen_V1>
 	virtual RGBColor PixelGet(int x, int y) = 0;
 
 	virtual void FillScreen(RGBColor color) = 0;
-	virtual void ClearScreen() = 0;
 
 	// Версии функций с Point2_i
 	virtual void PixelSet(Point2_i data, RGBColor color)
