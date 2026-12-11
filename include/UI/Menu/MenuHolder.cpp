@@ -15,7 +15,7 @@ MenuHolder::MenuHolder(uint8_t visible_elements, Point2_i position, bool ready_l
 	ready_logic{ ready_logic }
 {
 	SetPosition(position);
-	SetStyle(MenuStyle::STYLE_1);
+	SetStyle(MenuStyle::STYLE_1, leto::font::FindFont(7, LFT_V1_MONO_NORMAL));
 }
 
 void MenuHolder::InitBaseCatchers()
@@ -216,7 +216,7 @@ void MenuHolder::Draw(IScreen& screen, Point2_i offset)
 				elem_offset_y,
 			},
 			GetText(i),
-			GlyphFont::ToHandle(GlyphFont::Find(6, LFT_V1_MONO_NORMAL)),
+			font,
 			main_clr,
 			back_clr,
 			style
@@ -233,7 +233,7 @@ void MenuHolder::Draw(IScreen& screen, Point2_i offset)
 				IScreen::ToHandle(&screen),
 				position + offset,
 				symbol,
-				GlyphFont::ToHandle(GlyphFont::Find(6, LFT_V1_MONO_NORMAL)),
+				font,
 				GetAddColor(currentID), 
 				TransparentColor,	
 				style
@@ -249,7 +249,7 @@ void MenuHolder::Draw(IScreen& screen, Point2_i offset)
 				IScreen::ToHandle(&screen),
 				position + offset + Point2_i{0, id*CharHeight},
 				symbol,
-				GlyphFont::ToHandle(GlyphFont::Find(6, LFT_V1_MONO_NORMAL)),
+				font,
 				GetAddColor(currentID),
 				TransparentColor,
 				style

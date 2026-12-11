@@ -28,7 +28,6 @@ public:
     }
 
 	void FillScreen(RGBColor color) override { screen->FillScreen(color); }
-	void ClearScreen() override { screen->ClearScreen(); }
 
 protected:
     IScreen* screen;
