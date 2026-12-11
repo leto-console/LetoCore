@@ -46,6 +46,16 @@ namespace leto::graphics
 
     inline void DrawString(
         LetoScreen_V1* screen, Point2_i point, 
+        const char* text, uint32_t length, 
+        const LetoFont_V1* font = nullptr, 
+        LetoColor_V1 color = WhiteColor, LetoColor_V1 background = BlackColor,
+        LetoTextStyle_V1 style = {1,1})
+	{
+		DrawString(screen, point.x, point.y, text, length, font, color, background, style);
+	}
+
+    inline void DrawString(
+        LetoScreen_V1* screen, Point2_i point, 
         StaticTextView text_view,
         const LetoFont_V1* font = nullptr, 
         LetoColor_V1 color = WhiteColor, LetoColor_V1 background = BlackColor,
