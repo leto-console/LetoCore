@@ -91,6 +91,7 @@ public:
 					return russian[symbol2-144];
 				if (symbol2 == 129)
 					return russian[64];
+				break;
 			}
 			case 209:
 			{
@@ -98,12 +99,13 @@ public:
 					return russian[0x30 + (symbol2-128)];
 				if (symbol2 == 145)
 					return russian[65];
+				break;
 			}
 			default:
 				break;
 			}
 		}
-		else if (symbol1 >= 32 && 126)
+		else if (symbol1 >= 32 && symbol1 <= 126)
 		{
 			return ascii[symbol1-32];
 		}
