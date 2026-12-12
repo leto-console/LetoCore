@@ -31,8 +31,8 @@ public:
 
 	constexpr bool operator==(StaticTextView other) const
 	{
-		size_t min_capacity = capacity < other.capacity ? capacity : other.capacity;
-		return constexpr_string::strncmp(begin_ptr, other.begin_ptr, min_capacity) == 0;
+		if (capacity != other.capacity) return false;
+		return constexpr_string::strncmp(begin_ptr, other.begin_ptr, capacity) == 0;
 	}
 	
 	constexpr bool operator!=(StaticTextView other) const { return !operator==(other); }
