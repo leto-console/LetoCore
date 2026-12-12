@@ -11,6 +11,7 @@
 #include "LetoCoreExport.h"
 
 #include <Graphics/IScreen.hpp>
+#include <Graphics/BitmapData.hpp>
 #include <Graphics/RGBColor.hpp>
 
 namespace DrawFunctions

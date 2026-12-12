@@ -7,14 +7,9 @@
 #ifndef INC_GRAPHICS_ISCREEN_HPP_
 #define INC_GRAPHICS_ISCREEN_HPP_
 
-#include <stdint.h>
-
-#include <Graphics/IFont.hpp>
-#include <Graphics/BitmapData.hpp>
-#include <Graphics/RGBColor.hpp>
-
-#include <Data/StaticTextView.hpp>
 #include <Data/Point2.hpp>
+
+#include <Graphics/RGBColor.hpp>
 
 #include <LetoAPI_V1/LetoAPI_V1_Def.h>
 
