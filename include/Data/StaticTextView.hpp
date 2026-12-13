@@ -20,7 +20,7 @@ public:
 
 	template <size_t Capacity>
 	constexpr StaticTextView(const StaticText<Capacity>& text) noexcept 
-		: begin_ptr{ text.begin() }, capacity{ text.Capacity() } { }
+		: begin_ptr{ text.begin() }, capacity{ text.TextLength() } { }
 
 	constexpr StaticTextView(const char* text) noexcept 
 		: begin_ptr{ text }, capacity{ constexpr_string::strlen(text) } { }
