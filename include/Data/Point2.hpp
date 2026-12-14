@@ -37,14 +37,34 @@ struct Point2
         return {x + other.x, y + other.y};
     }
 
-    constexpr Point2 operator-() const
-	{
-        return {-x, -y};
-    }
-
     constexpr Point2 operator-(const Point2& other) const 
 	{
         return {x - other.x, y - other.y};
+    }
+
+	constexpr Point2 operator+(T value) const 
+	{
+        return {x + value, y + value};
+    }
+
+    constexpr Point2 operator-(T value) const 
+	{
+        return {x - value, y - value};
+    }
+
+	constexpr Point2 operator*(T value) const 
+	{
+        return {x * value, y * value};
+    }
+
+    constexpr Point2 operator/(T value) const 
+	{
+        return {x / value, y / value};
+    }
+
+	constexpr Point2 operator-() const
+	{
+        return {-x, -y};
     }
 
 	constexpr void operator+=(const Point2& other) 
@@ -73,6 +93,12 @@ struct Point2
 	{
 		this->x *= value;
 		this->y *= value;
+	}
+
+	constexpr void operator/=(T value)
+	{
+		this->x /= value;
+		this->y /= value;
 	}
 
 };
