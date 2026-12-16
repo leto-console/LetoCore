@@ -23,6 +23,20 @@ struct Rect
 	constexpr Rect() = default;
     constexpr Rect(Point2<T> pos_, Point2<T> size_) : pos(pos_), size(size_) {}
 
+	constexpr Point2<T> BottomRight() const
+	{
+		return pos + size;
+	}
+
+	constexpr bool In(const Rect& other) const
+	{
+		return (
+			pos.x >= other.pos.x && pos.y >= other.pos.y && 
+			BottomRight().x <= other.BottomRight().x &&
+			BottomRight().y <= other.BottomRight().y
+		);
+	}
+
 	constexpr bool operator==(const Rect& other) const 
 	{
 		return pos == other.pos && size == other.size;
