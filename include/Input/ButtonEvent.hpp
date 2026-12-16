@@ -20,22 +20,27 @@ namespace ButtonEvent
 		RELEASED		// Кнопка отпущена
 	};
 
+	inline bool IsButtonEvent(const AppEvent& event)
+	{
+		return event.source == AE_Button;
+	}
+
 	inline bool Compare(const AppEvent& e1, const AppEvent& e2)
 	{
-		if (e1.source != AE_Button) return false;
+		if (!IsButtonEvent(e1)) return false;
 		return e1.source == e2.source && e1.id == e2.id && e1.data == e2.data;
 	}
 
 	inline bool IsReleased(const AppEvent& event)
 	{
-		return event.source == AE_Button && event.data == RELEASED;
+		return IsButtonEvent(event) && event.data == RELEASED;
 	}
 
 	inline bool IsPressed(const AppEvent& event, bool pressed = true)
 	{
 		if (!pressed)
 			return IsReleased(event);
-		return event.source == AE_Button && event.data == PRESSED;
+		return IsButtonEvent(event) && event.data == PRESSED;
 	}
 }
 
