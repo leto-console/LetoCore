@@ -11,7 +11,6 @@
 #include <SceneManager/ISceneManager.hpp>
 #include <LetoABI/AppEvent.h>
 #include <Time/Timer.hpp>
-#include <Input/Catchers/ButtonCatcher.hpp>
 
 #include <type_traits>
 #include <utility>

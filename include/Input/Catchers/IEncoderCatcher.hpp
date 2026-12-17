@@ -17,8 +17,8 @@
 
 enum EncoderCatcherMode : uint16_t
 {
-    ECM_ROTATE          = (1 << 0),    ///< Callback on rotate (L-R)
-    ECM_STEP_HOLD       = (1 << 1),    ///< Callback on deviation from zero
+    _ECM_ROTATE          = (1 << 0),    ///< Callback on rotate (L-R)
+    _ECM_STEP_HOLD       = (1 << 1),    ///< Callback on deviation from zero
 };
 
 class LETO_CORE_EXPORT IEncoderCatcher : public ISceneObject

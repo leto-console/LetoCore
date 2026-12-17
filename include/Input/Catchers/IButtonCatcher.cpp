@@ -32,7 +32,7 @@ void IButtonCatcher::Loop()
     {
         if (!multiplied)
         {
-            if (mode & BCM_HOLD_MULTIPLY)
+            if (mode & _BCM_HOLD_MULTIPLY)
             {
                 bool multiply = true;
                 for (uint8_t idx = 0; idx < button_id.size(); ++idx)
@@ -52,14 +52,14 @@ void IButtonCatcher::Loop()
 
         if (!holded)
         {
-            if (mode & BCM_HOLD) Callback();
+            if (mode & _BCM_HOLD) Callback();
             holded = true;
             repeatition_timer.Start(multiply_ms);
         }
         
         if (repeatition_timer.Expired())
         {
-            if (mode & BCM_HOLD_REPETITION) Callback();
+            if (mode & _BCM_HOLD_REPETITION) Callback();
             repeatition_timer.Start();
         }
     }
@@ -77,28 +77,28 @@ bool IButtonCatcher::ProcessInput(const AppEvent &event)
     {
         if (!pressed)
         {
-            if (mode & BCM_SINGLE_PRESS) Callback();
+            if (mode & _BCM_SINGLE_PRESS) Callback();
             if (now_ms - last_click_ms < double_ms)
             {
-                if (mode & BCM_DOUBLE_CLICK) Callback();
+                if (mode & _BCM_DOUBLE_CLICK) Callback();
             }
             pressed = true;
             holded = false;
             last_click_ms = leto_api_v1->Globals->GetCurrentMs();
         }
         button_pressed[button_idx] = true;
-        return !(mode & BCM_HOLD_MULTIPLY);
+        return !(mode & _BCM_HOLD_MULTIPLY);
     }
     else if (ButtonEvent::IsReleased(event))
     {
         multiplied = false;
         if (pressed)
         {
-            if (mode & BCM_SINGLE_RELEASE) Callback();
+            if (mode & _BCM_SINGLE_RELEASE) Callback();
             pressed = holded = false;
         }
         button_pressed[button_idx] = false;
-        return !(mode & BCM_HOLD_MULTIPLY);
+        return !(mode & _BCM_HOLD_MULTIPLY);
     }
     
     return false;

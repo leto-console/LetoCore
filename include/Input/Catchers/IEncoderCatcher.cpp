@@ -22,12 +22,12 @@ bool IEncoderCatcher::ProcessInput(const AppEvent &event)
     
     if (EncoderEvent::IsTurnedLeft(event))
     {
-        if (mode & ECM_ROTATE) Callback(true);
+        if (mode & _ECM_ROTATE) Callback(true);
         return true;
     }
     else if (EncoderEvent::IsTurnedRight(event))
     {
-        if (mode & ECM_ROTATE) Callback(false);
+        if (mode & _ECM_ROTATE) Callback(false);
         return true;
     }
     

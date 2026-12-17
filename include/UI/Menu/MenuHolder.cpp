@@ -34,24 +34,24 @@ void MenuHolder::EnableReadyLogic()
 
 void MenuHolder::ButtonCatchUp(uint8_t button_id)
 {
-	up_catcher.Catch(button_id, BCM_SINGLE_PRESS | BCM_HOLD_REPETITION);
+	up_catcher.Catch(button_id, _BCM_SINGLE_PRESS | _BCM_HOLD_REPETITION);
 	up_catcher.SetHoldTime(200, 100);
 }
 
 void MenuHolder::ButtonCatchDown(uint8_t button_id)
 {
-	down_catcher.Catch(button_id, BCM_SINGLE_PRESS | BCM_HOLD_REPETITION);
+	down_catcher.Catch(button_id, _BCM_SINGLE_PRESS | _BCM_HOLD_REPETITION);
 	down_catcher.SetHoldTime(200, 100);
 }
 
 void MenuHolder::ButtonCatchEnter(uint8_t button_id)
 {
-	enter_cather.Catch(button_id, BCM_SINGLE_PRESS);
+	enter_cather.Catch(button_id, _BCM_SINGLE_PRESS);
 }
 
 void MenuHolder::EncoderCatch(uint8_t encoder_id)
 {
-	enc_catcher.Catch(encoder_id, ECM_ROTATE);
+	enc_catcher.Catch(encoder_id, _ECM_ROTATE);
 }
 
 void MenuHolder::OnShow()
