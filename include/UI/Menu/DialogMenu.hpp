@@ -61,7 +61,7 @@ public:
 
 	void ButtonCatchUp(uint8_t button_id) 		{ menu.ButtonCatchUp(button_id); }
 	void ButtonCatchDown(uint8_t button_id)		{ menu.ButtonCatchDown(button_id); }
-	void ButtonCatchEnter(uint8_t button_id)	{ enter_catcher.Catch(button_id, BCM_SINGLE_PRESS); }
+	void ButtonCatchEnter(uint8_t button_id)	{ enter_catcher.Catch(button_id, _BCM_SINGLE_PRESS); }
 
 	void SetText(int level, const StaticText32& text)
 	{

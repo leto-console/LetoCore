@@ -17,12 +17,12 @@
 
 enum ButtonCatcherMode : uint16_t
 {
-    BCM_SINGLE_PRESS     = (1 << 0),    ///< Callback on single press
-    BCM_SINGLE_RELEASE   = (1 << 1),    ///< Callback on single release
-    BCM_DOUBLE_CLICK     = (1 << 2),    ///< Callback on double click
-    BCM_HOLD             = (1 << 3),    ///< Callback on hold
-    BCM_HOLD_REPETITION  = (1 << 4),    ///< Callback on hold with repetition
-    BCM_HOLD_MULTIPLY    = (1 << 5),    ///< Callback on hold multiply 
+    _BCM_SINGLE_PRESS     = (1 << 0),    ///< Callback on single press
+    _BCM_SINGLE_RELEASE   = (1 << 1),    ///< Callback on single release
+    _BCM_DOUBLE_CLICK     = (1 << 2),    ///< Callback on double click
+    _BCM_HOLD             = (1 << 3),    ///< Callback on hold
+    _BCM_HOLD_REPETITION  = (1 << 4),    ///< Callback on hold with repetition
+    _BCM_HOLD_MULTIPLY    = (1 << 5),    ///< Callback on hold multiply 
 };
 
 class LETO_CORE_EXPORT IButtonCatcher : public ISceneObject
