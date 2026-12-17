@@ -24,10 +24,12 @@ public:
 
 	constexpr StaticTextView(const char* text) noexcept 
 		: begin_ptr{ text }, capacity{ constexpr_string::strlen(text) } { }
-
+	
 	constexpr const char* ConstChar() const noexcept { return begin_ptr; }
 
 	constexpr bool Empty() const noexcept { return TextLength() == 0; }
+
+	constexpr operator bool() const noexcept { return !Empty(); }
 
 	constexpr bool operator==(StaticTextView other) const
 	{
