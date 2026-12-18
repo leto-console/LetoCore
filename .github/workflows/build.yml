@@ -26,13 +26,13 @@ jobs:
             os: windows-latest
             test: true
           - preset: "linux-debug"
-            os: ubuntu-latest
+            os: ubuntu-22.04
             test: true
           - preset: "macos-debug"
             os: macos-latest
             test: true
           - preset: "web-release"
-            os: ubuntu-latest
+            os: ubuntu-22.04
             test: false
     runs-on: ${{ matrix.os }}
 
