@@ -8,6 +8,7 @@
 #define INC_SCENE_MANAGER_I_SCENE_HPP_
 
 #include "LetoCoreExport.h"
+#include <type_traits>
 
 #include <Graphics/IScreen.hpp>
 #include <LetoABI/AppEvent.h>
