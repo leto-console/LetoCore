@@ -112,6 +112,19 @@
             }
         },
         {
+            "name": "web-release",
+            "displayName": "web-release",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": {
+                    "type": "FILEPATH",
+                    "value": "${sourceDir}/cmake/toolchain-emscripten.cmake"
+                },
+                "CMAKE_BUILD_TYPE": "Release",
+                "PRESET_DEFINE_MACRO": "__LINUX__"
+            }
+        },
+        {
             "name": "macos-debug",
             "displayName": "macos-debug",
             "inherits": "linux-base",
@@ -150,6 +163,10 @@
         {
             "name": "macos-debug",
             "configurePreset": "macos-debug"
+        },
+        {
+            "name": "web-release",
+            "configurePreset": "web-release"
         }
     ],
     "testPresets": [
