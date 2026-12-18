@@ -47,14 +47,16 @@ jobs:
         sudo apt-get install -y ninja-build
 
     - name: Install Arm GNU Toolchain (Linux)
-      if: runner.os == 'Linux' && !startsWith(matrix.preset, 'web')
+      if: startsWith(matrix.preset, 'stm32')
       uses: carlosperate/arm-none-eabi-gcc-action@v1
       with:
         release: '14.2.Rel1'
 
-    - name: Set up Emscripten
-      if: startsWith(matrix.preset, 'web')
+    - name: Install Emscripten (Linux)
+      if: startsWith(matrix.preset, 'web-')
       uses: mymindstorm/setup-emsdk@v14
+      with:
+        version: latest
 
     - name: Install Dependencies (Windows)
       if: runner.os == 'Windows'

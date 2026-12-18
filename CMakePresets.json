@@ -114,14 +114,13 @@
         {
             "name": "web-release",
             "displayName": "web-release",
-            "inherits": "base",
+            "inherits": "linux-base",
             "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_TOOLCHAIN_FILE": {
                     "type": "FILEPATH",
                     "value": "${sourceDir}/cmake/toolchain-emscripten.cmake"
-                },
-                "CMAKE_BUILD_TYPE": "Release",
-                "PRESET_DEFINE_MACRO": "__LINUX__"
+                }
             }
         },
         {
