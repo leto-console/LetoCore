@@ -12,6 +12,7 @@
 #include <Data/IAllocator.hpp>
 
 #include <cstdint>
+#include <type_traits>
 
 class ISceneManager;
 class IScene;

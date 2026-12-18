@@ -31,6 +31,9 @@ jobs:
           - preset: "macos-debug"
             os: macos-latest
             test: true
+          - preset: "web-release"
+            os: ubuntu-latest
+            test: false
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -44,10 +47,16 @@ jobs:
         sudo apt-get install -y ninja-build
 
     - name: Install Arm GNU Toolchain (Linux)
-      if: runner.os == 'Linux'
+      if: startsWith(matrix.preset, 'stm32')
       uses: carlosperate/arm-none-eabi-gcc-action@v1
       with:
         release: '14.2.Rel1'
+
+    - name: Install Emscripten (Linux)
+      if: startsWith(matrix.preset, 'web-')
+      uses: mymindstorm/setup-emsdk@v14
+      with:
+        version: latest
 
     - name: Install Dependencies (Windows)
       if: runner.os == 'Windows'
