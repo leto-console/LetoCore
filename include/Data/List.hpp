@@ -6,9 +6,13 @@
 
 #pragma once
 
+#include <cstddef>
+#include <iterator>
+
 #include <LetoAPI_V1/LetoAPI_V1.h>
 
 #include "Iterators.hpp"
+#include <Data/Range.hpp>
 
 template <typename T>
 class List
@@ -30,14 +34,14 @@ public:
 	{
 		friend List;
 	public:
-		Iterator(Node* current) 
-			: current{ current }
+		Iterator(Node* current, Node* tail = nullptr)
+			: current{ current }, tail{ tail }
 		{ }
 
 		T& 			get_value() { return current->value; }
 		T const& 	get_value() const { return current->value; }
 		void 		next() const { current = current->next; }
-		void 		prev() const { current = current->prev; }
+		void 		prev() const { current = current ? current->prev : tail; }
 		bool 		equal(const Iterator& iterator) const
 		{
 			return current == iterator.current;
@@ -45,22 +49,23 @@ public:
 
 	protected:
 		mutable Node* current = nullptr;
+		Node* tail = nullptr;
 	};
 
 	class ConstIterator : public ConstBidirectionalIterator<T, ConstIterator>
 	{
 		friend List;
 	public:
-		ConstIterator(Node* current) 
-			: current{ current }
+		ConstIterator(Node* current, Node* tail = nullptr)
+			: current{ current }, tail{ tail }
 		{ }
-		ConstIterator(const Iterator& iterator) 
-			: current{ iterator.current }
+		ConstIterator(const Iterator& iterator)
+			: current{ iterator.current }, tail{ iterator.tail }
 		{ }
 
 		T const& 	get_value() const { return current->value; }
 		void 		next() const { current = current->next; }
-		void 		prev() const { current = current->prev; }
+		void 		prev() const { current = current ? current->prev : tail; }
 		bool 		equal(const ConstIterator& iterator) const
 		{
 			return current == iterator.current;
@@ -68,6 +73,7 @@ public:
 
 	protected:
 		mutable Node* current = nullptr;
+		Node* tail = nullptr;
 	};
 
 public:
@@ -251,14 +257,30 @@ public:
 		}
 	}
 
-	Iterator begin() { return Iterator{ head }; }
-	Iterator end() { return Iterator{ nullptr }; }
+	Iterator begin() { return Iterator{ head, tail }; }
+	Iterator end() { return Iterator{ nullptr, tail }; }
 
-	ConstIterator begin() const { return ConstIterator{ head }; }
-	ConstIterator end() const { return ConstIterator{ nullptr }; }
+	ConstIterator begin() const { return ConstIterator{ head, tail }; }
+	ConstIterator end() const { return ConstIterator{ nullptr, tail }; }
 
 	ConstIterator cbegin() const { return begin(); }
 	ConstIterator cend() const { return end(); }
+
+	constexpr Range<std::reverse_iterator<Iterator>> reversed() noexcept
+	{
+		return Range<std::reverse_iterator<Iterator>>{
+			std::make_reverse_iterator(end()),
+			std::make_reverse_iterator(begin())
+		};
+	}
+
+	constexpr Range<std::reverse_iterator<ConstIterator>> reversed() const noexcept
+	{
+		return Range<std::reverse_iterator<ConstIterator>>{
+			std::make_reverse_iterator(end()),
+			std::make_reverse_iterator(begin())
+		};
+	}
 
 	/**
 	* @brief Добавить значения источника в конец, сохраняя их порядок
