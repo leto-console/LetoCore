@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <cstddef>
+#include <iterator>
+
 // ================================================== Base ==================================================
 
 /**
@@ -23,6 +26,11 @@ template <typename T, typename Derived>
 class ConstBaseIterator
 {
 public:
+        using value_type = T;
+        using difference_type = std::ptrdiff_t;
+        using pointer = const T*;
+        using reference = const T&;
+
 	bool operator==(const Derived& iterator) const { return self()->equal(iterator); }
 	bool operator!=(const Derived& iterator) const { return !self()->equal(iterator); }
 
@@ -51,6 +59,9 @@ template <typename T, typename Derived>
 class BaseIterator : public ConstBaseIterator<T, Derived>
 {
 public:
+        using pointer = T*;
+        using reference = T&;
+
 	T& 	operator* ()	{ return self()->get_value(); }
 	T* 	operator-> ()	{ return &self()->get_value(); }
 
@@ -79,6 +90,7 @@ template <typename T, typename Derived>
 class ConstForwardIterator : public ConstBaseIterator<T, Derived>
 {
 public:
+        using iterator_category = std::forward_iterator_tag;
 	using ConstBaseIterator<T, Derived>::self;
 
 	// ++iter
@@ -123,6 +135,7 @@ template <typename T, typename Derived>
 class ForwardIterator : public BaseIterator<T, Derived>
 {
 public:
+        using iterator_category = std::forward_iterator_tag;
 	using BaseIterator<T, Derived>::self;
 
 	// ++iter
@@ -169,6 +182,7 @@ template <typename T, typename Derived>
 class ConstBidirectionalIterator : public ConstForwardIterator<T, Derived>
 {
 public:
+        using iterator_category = std::bidirectional_iterator_tag;
 	using ConstBaseIterator<T, Derived>::self;
 
 	// --iter
@@ -215,6 +229,7 @@ template <typename T, typename Derived>
 class BidirectionalIterator : public ForwardIterator<T, Derived>
 {
 public:
+        using iterator_category = std::bidirectional_iterator_tag;
 	using BaseIterator<T, Derived>::self;
 
 	// --iter

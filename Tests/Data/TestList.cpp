@@ -866,3 +866,149 @@ TEST_F(TestList, InitAllocatorToNullKeepsExisting)
     EXPECT_TRUE(list.get(2, value));
     EXPECT_EQ(value, 6);
 }
+
+/*
+    reversed обходит непустой список в обратном порядке
+*/
+TEST_F(TestList, Reversed)
+{
+    // Arrange
+    List<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+
+    // Assert
+    int check[] { 6, 5, 4 };
+    size_t idx = 0;
+    for (int& val : list.reversed())
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+
+    idx = 0;
+    for (const int& val : list.reversed())
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+}
+
+/*
+    reversed на списке из одного элемента возвращает этот элемент
+*/
+TEST_F(TestList, ReversedSingle)
+{
+    // Arrange
+    List<int> list{ &leto_alloc };
+    list.push_back(42);
+
+    // Assert
+    size_t count = 0;
+    for (int& val : list.reversed())
+    {
+        EXPECT_EQ(val, 42);
+        count++;
+    }
+    EXPECT_EQ(count, 1);
+}
+
+/*
+    reversed пустого списка не содержит элементов
+*/
+TEST_F(TestList, ReversedEmpty)
+{
+    // Arrange
+    List<int> list{ &leto_alloc };
+
+    // Assert
+    auto range = list.reversed();
+    EXPECT_EQ(range.begin(), range.end());
+
+    size_t count = 0;
+    for (int& val : range)
+    {
+        (void)val;
+        count++;
+    }
+    EXPECT_EQ(count, 0);
+
+    const List<int>& const_list = list;
+    auto const_range = const_list.reversed();
+    EXPECT_EQ(const_range.begin(), const_range.end());
+}
+
+/*
+    reversed на const-списке обходит элементы через ConstIterator
+*/
+TEST_F(TestList, ReversedConst)
+{
+    // Arrange
+    List<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+    const List<int>& const_list = list;
+
+    // Assert
+    int check[] { 6, 5, 4 };
+    size_t idx = 0;
+    for (const int& val : const_list.reversed())
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+}
+
+/*
+    Изменение элементов через reverse_iterator меняет исходный список
+*/
+TEST_F(TestList, ReversedModify)
+{
+    // Arrange
+    List<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+
+    // Act
+    for (int& val : list.reversed())
+    {
+        val += 10;
+    }
+
+    // Assert
+    int check[] { 14, 15, 16 };
+    size_t idx = 0;
+    for (const int& val : list)
+    {
+        EXPECT_EQ(val, check[idx++]);
+    }
+    EXPECT_EQ(idx, 3);
+}
+
+/*
+    Декремент end() попадает в последний элемент списка
+*/
+TEST_F(TestList, IteratorDecrementFromEnd)
+{
+    // Arrange
+    List<int> list{ &leto_alloc };
+    list.push_back(4);
+    list.push_back(5);
+    list.push_back(6);
+
+    // Act, assert
+    List<int>::Iterator it = list.end();
+    --it;
+    EXPECT_EQ(*it, 6);
+    --it;
+    EXPECT_EQ(*it, 5);
+    --it;
+    EXPECT_EQ(*it, 4);
+
+    List<int>::ConstIterator cit = list.cend();
+    --cit;
+    EXPECT_EQ(*cit, 6);
+}
