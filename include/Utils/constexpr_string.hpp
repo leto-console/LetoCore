@@ -49,6 +49,7 @@ namespace constexpr_string
     // Аналог strncmp (возвращает 0, если строки равны на длину max_len)
     constexpr int strncmp(const char* s1, const char* s2, size_t max_len) noexcept
     {
+        if (max_len == 0) return 0;
         if (!s1 || !s2) return (s1 == s2) ? 0 : (s1 ? 1 : -1);
         for (size_t i = 0; i < max_len; ++i)
         {
