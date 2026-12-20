@@ -118,13 +118,13 @@ struct StaticTextViewIterator : public StaticTextView
 	}
 
 	// iter += value
-	void operator+=(uint32_t step)
+	void operator+=(size_t step)
 	{
 		while(step--) operator++();
 	}
 
 	// iter + value
-	StaticTextViewIterator operator+(uint32_t step)
+	StaticTextViewIterator operator+(size_t step)
 	{
 		StaticTextViewIterator copy = *this;
 		while(step--) copy.operator++();
