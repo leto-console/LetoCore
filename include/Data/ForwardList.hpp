@@ -252,7 +252,7 @@ public:
 		if (!this->allocator)
 			this->allocator = allocator;
 	}
-	const LetoAllocator_V1* get_allocator() const { return allocator; }
+	constexpr const LetoAllocator_V1* get_allocator() const { return allocator; }
 
 protected:
 	const LetoAllocator_V1* allocator = nullptr;
