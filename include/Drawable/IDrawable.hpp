@@ -8,6 +8,8 @@
 #define INC_DRAWABLE_I_DRAWABLE_HPP_
 
 #include <Graphics/IScreen.hpp>
+#include <Graphics/Invalidation.hpp>
+#include <Data/Rect.hpp>
 
 #include <stdint.h>
 
@@ -88,7 +90,7 @@ public:
 	void Invalidate()
 	{
 		is_valid = false;
-		/// TODO: Добавить логику отправки областей, которые нужно отрендерить
+		leto::graphics::InvalidateRect(Rect_i(position, size));
 	}
 
 	bool IsValid() const
