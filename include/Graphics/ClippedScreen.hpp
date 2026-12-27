@@ -28,6 +28,7 @@ public:
 
         int Width() const override { return screen_->Width(); }
         int Height() const override { return screen_->Height(); }
+        Rect_i Viewport() const override { return screen_->Viewport(); }
 
         void PixelSet(int x, int y, RGBColor color) override
         {
@@ -44,8 +45,21 @@ public:
 
         void FillScreen(RGBColor color) override
         {
-                int x1, y1, x2, y2;
-                EffectiveBounds(x1, y1, x2, y2);
+                const Rect_i full = screen_->Viewport();
+                const int x1 = clip_.pos.x > full.pos.x ? clip_.pos.x : full.pos.x;
+                const int y1 = clip_.pos.y > full.pos.y ? clip_.pos.y : full.pos.y;
+                const int fx2 = full.pos.x + full.size.x;
+                const int fy2 = full.pos.y + full.size.y;
+                const int cx2 = clip_.pos.x + clip_.size.x;
+                const int cy2 = clip_.pos.y + clip_.size.y;
+                const int x2 = cx2 < fx2 ? cx2 : fx2;
+                const int y2 = cy2 < fy2 ? cy2 : fy2;
+
+                if (x1 <= full.pos.x && y1 <= full.pos.y && x2 >= fx2 && y2 >= fy2)
+                {
+                        screen_->FillScreen(color);
+                        return;
+                }
 
                 for (int y = y1; y < y2; ++y)
                 {
@@ -58,27 +72,6 @@ public:
         const Rect_i& Clip() const { return clip_; }
 
 private:
-        void EffectiveBounds(int& x1, int& y1, int& x2, int& y2) const
-        {
-                const int width = screen_->Width();
-                const int height = screen_->Height();
-
-                x1 = clip_.pos.x < 0 ? 0 : clip_.pos.x;
-                y1 = clip_.pos.y < 0 ? 0 : clip_.pos.y;
-                x2 = clip_.pos.x + clip_.size.x;
-                y2 = clip_.pos.y + clip_.size.y;
-
-                if (clip_.pos.x + clip_.size.x > width)
-                        x2 = width;
-                if (clip_.pos.y + clip_.size.y > height)
-                        y2 = height;
-
-                if (x2 < x1)
-                        x2 = x1;
-                if (y2 < y1)
-                        y2 = y1;
-        }
-
         bool Inside(int x, int y) const
         {
                 if (x < clip_.pos.x || y < clip_.pos.y)

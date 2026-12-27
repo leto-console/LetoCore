@@ -19,6 +19,8 @@
 #include <Data/RingFIFO_Static.hpp>
 
 #include <Graphics/IDrawer.hpp>
+#include <Graphics/ClippedScreen.hpp>
+#include <Graphics/DirtyRegion.hpp>
 
 template <uint32_t TScenesMaxCount, uint32_t TBuilderAllocSize, uint32_t TCommonAllocSize>
 class SceneManager : public ISceneManager
@@ -74,6 +76,7 @@ protected:
             if (!switch_return)
                 GetBuilder(switch_id)->SetPrevScene(currentSceneID);
             currentSceneID = switch_id;
+            OnSceneChanged();
 
             //printf("Scene %lu switched to %lu\n", currentSceneID, switch_id);
         }
@@ -156,12 +159,32 @@ public:
         OnSceneSwitched();
     }
 
-	void Draw(IScreen& screen) override
+        /// @brief Хук смены текущей сцены (SwitchScene/Return): сбросить dirty-состояние
+        virtual void OnSceneChanged() { }
+
+        /// @brief Полная перерисовка кадра: чёрный фон и текущая сцена
+        void DrawFull(IScreen& screen)
     {
         screen.FillScreen(BlackColor);
 
-        if (GetCurrentScene()) 
+        if (GetCurrentScene())
             GetCurrentScene()->MainDraw(screen);
+    }
+
+        /// @brief Перерисовать только прямоугольник кадра (фон + сцена), ограничив запись
+        void DrawClipped(IScreen& screen, const Rect_i& rect)
+    {
+        ClippedScreen clipped(&screen, rect);
+        clipped.FillScreen(BlackColor);
+
+        if (GetCurrentScene())
+            GetCurrentScene()->MainDraw(clipped);
+    }
+
+        /// @brief Fallback полного кадра (игры и прочие пользователи без dirty-состояния)
+        void Draw(IScreen& screen) override
+    {
+        DrawFull(screen);
     }
 
 	bool ProcessEvent(const AppEvent& event) override
